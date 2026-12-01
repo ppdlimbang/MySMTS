@@ -8,7 +8,7 @@ import { sb, konfigSah, dapatkanProfil, tetapKataLaluanPentadbir, BALDI } from '
 import {
   $, $$, esc, formatTarikh, formatMasa, formatCapMasa, tarikhHariIni, masaSekarang, STATUS, kelasStatus, labelStatus,
   toast, mesejRalat, setSibuk, paparMesej, mampatGambar, sahkan, bersihCarian,
-  EMEL_SAH, normalEmel, IKON_LOGO, semakKekuatanKataLaluan, alamatLaman,
+  EMEL_SAH, normalEmel, semakKekuatanKataLaluan, alamatLaman,
 } from './util.js';
 import { isiCetakan, cetakBekas } from './cetakan.js';
 
@@ -1166,7 +1166,6 @@ function pasangPeristiwa() {
 }
 
 async function mula() {
-  $('#logo').innerHTML = IKON_LOGO;
   $('#tahun').textContent = String(new Date().getFullYear());
   mulaJam();
   if (!konfigSah) {

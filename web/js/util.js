@@ -59,6 +59,27 @@ export function formatCapMasa(iso) {
   return `${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}, ${jam}:${min}`;
 }
 
+const dua = (n) => String(n).padStart(2, '0');
+
+/** Tarikh dalam bentuk nombor: '2026-11-25' atau cap masa ISO -> '25/11/2026'. */
+export function formatTarikhNombor(iso) {
+  if (!iso) return '-';
+  const s = String(iso);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s;
+  return `${dua(d.getDate())}/${dua(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+/** Cap masa ISO -> '25/11/2026, 09:30' (waktu tempatan). */
+export function formatCapMasaNombor(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return `${dua(d.getDate())}/${dua(d.getMonth() + 1)}/${d.getFullYear()}, ${dua(d.getHours())}:${dua(d.getMinutes())}`;
+}
+
 export function tarikhHariIni() {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -276,7 +297,6 @@ export function bersihCarian(teks) {
     .slice(0, 80);
 }
 
-export const IKON_LOGO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/><path d="M12 5V2.5l3 1.2-3 1.3"/></svg>`;
 
 /** Semak kekuatan kata laluan pentadbir. Pulangkan mesej masalah, atau '' jika sah. */
 export function semakKekuatanKataLaluan(k) {

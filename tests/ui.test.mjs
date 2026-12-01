@@ -288,7 +288,8 @@ test('admin: log masuk kekal di laman utama; cipta, kemaskini, padam, cetak lapo
   await page.waitForFunction(() => window.__dicetak === true);
   assert.match(await page.textContent('#cetakan'), /SK Limbang[\s\S]*BAHAGIAN A[\s\S]*Dapatan dikemas kini/);
   assert.match(await page.textContent('#cetakan .cl-kepala'), /BORANG MAKLUMBALAS & TINDAKAN SEKOLAH/);
-  assert.equal(await page.locator('#cetakan .cl-logo svg').count(), 1, 'logo sistem dalam laporan');
+  assert.equal(await page.locator('#cetakan img.cl-jata[src="img/jata-negara.png"]').count(), 1, 'Jata Negara dalam laporan');
+  assert.match(await page.textContent('#cetakan .cl-maklumat'), /20\/11\/2026/, 'tarikh dalam bentuk nombor');
   assert.equal(await page.locator('#cetakan .cl-foto').count(), 0, 'gambar dapatan telah dibuang');
   assert.equal(await page.locator('#cetakan .cl-tiada-gambar').count(), 2);
   assert.match(await page.textContent('#cetakan .cl-b'), /BAHAGIAN B[\s\S]*Tarikh Tindakan/);

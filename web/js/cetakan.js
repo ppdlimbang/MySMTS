@@ -1,7 +1,7 @@
-// Templat "Cetak Laporan" A4 bagi satu rekod lawatan.
-// Reka bentuk: Borang Maklumbalas & Tindakan Sekolah (premium), mengikut warna sistem
-// (biru tua + emas), logo MySMTS dan data sebenar rekod.
-import { esc, formatTarikh, formatMasa, formatCapMasa, IKON_LOGO, labelStatus } from './util.js';
+// Templat "Cetak Laporan": SATU halaman A4 bagi satu rekod lawatan.
+// Kepala ringkas dengan Jata Negara, maklumat lawatan padat, tarikh dalam bentuk nombor,
+// dan saiz gambar mengecil mengikut bilangan gambar supaya laporan sentiasa muat satu halaman.
+import { esc, formatMasa, formatTarikhNombor, formatCapMasaNombor, labelStatus } from './util.js';
 import { KONFIG } from './klien.js';
 
 const svg = (isi) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${isi}</svg>`;
@@ -14,6 +14,8 @@ const IKON = {
   kamera: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
 };
 
+const JATA = 'img/jata-negara.png';
+
 const KELAS_STATUS = {
   'Menunggu Maklumbalas': 'menunggu',
   'Dalam Tindakan': 'tindakan',
@@ -24,8 +26,9 @@ const KELAS_STATUS = {
 const dua = (n) => String(n).padStart(2, '0');
 
 /**
- * Bilangan lajur grid gambar (maksimum 10 gambar setiap bahagian, paling banyak
- * 2 baris): 1-2 → 2 lajur, 3 → 3, 4 → 4, 5-6 → 3×2, 7-8 → 4×2, 9-10 → 5×2.
+ * Susunan grid mengikut bilangan gambar (maksimum 10 setiap bahagian, paling banyak 2 baris).
+ * Lebih banyak gambar = lebih banyak lajur = gambar lebih kecil.
+ *   1-2 → 2 lajur, 3 → 3, 4 → 4, 5-6 → 3×2, 7-8 → 4×2, 9-10 → 5×2
  */
 function lajurGaleri(n) {
   if (n <= 2) return 2;
@@ -36,32 +39,41 @@ function lajurGaleri(n) {
 }
 
 const MM = 96 / 25.4; // piksel bagi 1 mm (CSS)
-const TINGGI_HALAMAN_MM = 294; // A4 = 297 mm; sedikit ruang supaya tiada halaman kosong kedua
-const SKALA_MIN = 0.4;
+const TINGGI_HALAMAN_MM = 295; // A4 = 297 mm; sedikit ruang supaya tiada halaman kedua
+const SKALA_FOTO_MIN = 0.45;
+const SKALA_TEKS_MIN = 0.78;
 
 /**
- * Laporan ialah SATU halaman A4: ukur ketinggian semula jadi laporan dan kecilkan
- * gambar secara berperingkat (--skala-foto) sehingga semuanya muat dalam satu halaman.
+ * Laporan ialah SATU halaman A4. Ukur ketinggian semula jadi laporan, kemudian:
+ *   1. kecilkan gambar (--skala-foto) sehingga muat;
+ *   2. jika masih tidak muat (teks sangat panjang), kecilkan teks (--skala-teks).
+ * Halaman cetakan juga dihadkan kepada satu helaian A4 (lihat .cl-halaman dalam app.css).
  */
 function muatkanSatuHalaman(bekas) {
   const halaman = bekas.querySelector('.cl-halaman');
   if (!halaman) return;
   bekas.style.removeProperty('--skala-foto');
-  if (!bekas.querySelector('.cl-bingkai')) return;
+  bekas.style.removeProperty('--skala-teks');
   bekas.classList.add('cl-ukur');
   try {
     const had = TINGGI_HALAMAN_MM * MM;
-    let skala = 1;
-    while (halaman.getBoundingClientRect().height > had && skala > SKALA_MIN) {
-      skala = Math.max(SKALA_MIN, skala - 0.03);
-      bekas.style.setProperty('--skala-foto', skala.toFixed(2));
+    const terlebih = () => halaman.getBoundingClientRect().height > had;
+    let foto = 1;
+    while (terlebih() && foto > SKALA_FOTO_MIN && bekas.querySelector('.cl-bingkai')) {
+      foto = Math.max(SKALA_FOTO_MIN, foto - 0.03);
+      bekas.style.setProperty('--skala-foto', foto.toFixed(2));
+    }
+    let teks = 1;
+    while (terlebih() && teks > SKALA_TEKS_MIN) {
+      teks = Math.max(SKALA_TEKS_MIN, teks - 0.02);
+      bekas.style.setProperty('--skala-teks', teks.toFixed(2));
     }
   } finally {
     bekas.classList.remove('cl-ukur');
   }
 }
 
-function medan(ikon, label, nilai, kelas = '') {
+function medan(ikon, label, nilai, kelas) {
   return `<div class="cl-medan ${kelas}">
       <span class="cl-ikon">${ikon}</span>
       <div><span class="cl-label">${esc(label)}</span><span class="cl-nilai">${nilai}</span></div>
@@ -99,26 +111,20 @@ export function isiCetakan(bekas, rekod, { namaSekolah, kodSekolah, urlGambar })
   bekas.innerHTML = `
     <div class="cl-halaman">
       <header class="cl-kepala">
-        <div class="cl-kepala-atas">
-          <span class="cl-organisasi">${esc(organisasi.toUpperCase())} · SARAWAK, MALAYSIA</span>
-          <span class="cl-pil">MySMTS</span>
-        </div>
-        <div class="cl-kepala-tajuk">
-          <span class="cl-logo">${IKON_LOGO}</span>
+        <img class="cl-jata" src="${JATA}" alt="Jata Negara">
+        <div class="cl-kepala-teks">
+          <span class="cl-organisasi">${esc(organisasi.toUpperCase())} · SARAWAK</span>
           <h2>BORANG MAKLUMBALAS &amp; TINDAKAN SEKOLAH</h2>
         </div>
+        <span class="cl-pil">MySMTS</span>
       </header>
 
       <div class="cl-maklumat">
-        <div class="cl-baris cl-baris-3">
-          ${medan(IKON.sekolah, 'Nama Sekolah', `${esc(namaSekolah || '-')}${kodSekolah ? ` <small>(${esc(kodSekolah)})</small>` : ''}`, 'emas')}
-          ${medan(IKON.tarikh, 'Tarikh Lawatan', esc(formatTarikh(rekod.tarikh)))}
-          ${medan(IKON.masa, 'Masa Lawatan', esc(formatMasa(rekod.masa) || '-'))}
-        </div>
-        <div class="cl-baris cl-baris-2">
-          ${medan(IKON.pegawai, 'Nama Pegawai PPD', esc(rekod.nama_pegawai || '-'))}
-          ${medan(IKON.jawatan, 'Jawatan Pegawai', esc(rekod.jawatan || '-'), 'emas')}
-        </div>
+        ${medan(IKON.sekolah, 'Nama Sekolah', `${esc(namaSekolah || '-')}${kodSekolah ? ` <small>(${esc(kodSekolah)})</small>` : ''}`, 'cl-m-sekolah emas')}
+        ${medan(IKON.tarikh, 'Tarikh Lawatan', esc(formatTarikhNombor(rekod.tarikh)), 'cl-m-tarikh')}
+        ${medan(IKON.masa, 'Masa', esc(formatMasa(rekod.masa) || '-'), 'cl-m-masa')}
+        ${medan(IKON.pegawai, 'Nama Pegawai PPD', esc(rekod.nama_pegawai || '-'), 'cl-m-pegawai')}
+        ${medan(IKON.jawatan, 'Jawatan Pegawai', esc(rekod.jawatan || '-'), 'cl-m-jawatan emas')}
       </div>
 
       <section class="cl-bahagian cl-a">
@@ -145,8 +151,8 @@ export function isiCetakan(bekas, rekod, { namaSekolah, kodSekolah, urlGambar })
           ${teks(rekod.maklumbalas, '[Belum ada maklumbalas daripada pihak sekolah]')}
           <div class="cl-subtajuk">
             <span>Lampiran Gambar Tindakan</span>
-            ${rekod.ditutup_pada ? `<span class="cl-tarikh-sah">Disahkan PPD: <strong>${esc(formatTarikh(rekod.ditutup_pada))}</strong></span>` : ''}
-            <span class="cl-tarikh-tindakan">Tarikh Tindakan: <strong>${rekod.maklumbalas_pada ? esc(formatTarikh(rekod.maklumbalas_pada)) : '-'}</strong></span>
+            ${rekod.ditutup_pada ? `<span class="cl-tarikh-sah">Disahkan PPD: <strong>${esc(formatTarikhNombor(rekod.ditutup_pada))}</strong></span>` : ''}
+            <span class="cl-tarikh-tindakan">Tarikh Tindakan: <strong>${rekod.maklumbalas_pada ? esc(formatTarikhNombor(rekod.maklumbalas_pada)) : '-'}</strong></span>
           </div>
           ${galeri(gambarB, 'Bukti Tindakan Sekolah')}
         </div>
@@ -154,18 +160,18 @@ export function isiCetakan(bekas, rekod, { namaSekolah, kodSekolah, urlGambar })
 
       <footer class="cl-kaki">
         <span class="cl-kaki-jenama">MySMTS · ${esc(organisasi)}, Sarawak</span>
-        <span class="cl-kaki-cetak">Dicetak pada ${esc(formatCapMasa(new Date().toISOString()))}</span>
+        <span class="cl-kaki-cetak">Dicetak ${esc(formatCapMasaNombor(new Date().toISOString()))}</span>
       </footer>
     </div>`;
 }
 
-/** Tunggu semua gambar dalam bekas dimuatkan (maksimum 10 saat), kemudian cetak. */
+/** Tunggu semua gambar dimuatkan (maksimum 10 saat), muatkan ke satu halaman, kemudian cetak. */
 export async function cetakBekas(bekas) {
-  muatkanSatuHalaman(bekas);
   const imej = [...bekas.querySelectorAll('img')];
   await Promise.race([
     Promise.all(imej.map((img) => (img.complete ? null : new Promise((r) => { img.onload = r; img.onerror = r; })))),
     new Promise((r) => setTimeout(r, 10000)),
   ]);
+  muatkanSatuHalaman(bekas);
   window.print();
 }
