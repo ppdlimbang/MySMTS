@@ -409,6 +409,22 @@
     <p id="kapsyenGambar"></p>
   </dialog>
 
+  <!-- ================= DIALOG: LAPORAN BOLEH DIKONGSI ================= -->
+  <dialog id="dialogLaporan" class="dialog-laporan" aria-labelledby="tajukLaporan">
+    <div class="dialog-kepala">
+      <h2 id="tajukLaporan">Laporan Lawatan Sekolah</h2>
+      <button type="button" class="dialog-tutup" data-tutup aria-label="Tutup">×</button>
+    </div>
+    <div class="dialog-isi">
+      <p id="mesejLaporan" class="nota" role="status">Laporan ini boleh dikongsi melalui pautan.</p>
+      <div id="pratontonLaporan" class="pratonton-laporan"></div>
+    </div>
+    <div class="dialog-kaki">
+      <button type="button" class="btn btn-garis" id="btnSalinPautan">Salin pautan laporan</button>
+      <button type="button" class="btn btn-utama" id="btnCetakLaporan">Cetak laporan</button>
+    </div>
+  </dialog>
+
   <!-- ================= TEMPLAT CETAKAN A4 ================= -->
   <div id="cetakan" aria-hidden="true"></div>
 </body>
