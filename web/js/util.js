@@ -16,8 +16,11 @@ export function alamatLaman() {
 /** Buang "index.html", parameter dan serpihan daripada bar alamat tanpa memuat semula. */
 export function kemasAlamat() {
   const bersih = alamatLaman();
-  if (window.location.pathname !== bersih || window.location.search || window.location.hash) {
-    history.replaceState(null, '', bersih);
+  const asal = new URLSearchParams(window.location.search);
+  const idRekod = asal.get('rekod') || asal.get('laporan');
+  const sasaran = bersih + (idRekod ? `?rekod=${encodeURIComponent(idRekod)}` : '');
+  if (window.location.pathname + window.location.search + window.location.hash !== sasaran) {
+    history.replaceState(null, '', sasaran);
   }
 }
 

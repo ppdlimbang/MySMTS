@@ -80,7 +80,8 @@ async function semakSelepasLogMasuk(peranDijangka) {
       : TIDAK_BERDAFTAR);
   }
   // Kekal di laman yang sama; muat semula supaya laman dipaparkan mengikut peranan.
-  window.location.replace(alamatLaman());
+  const idRekod = new URLSearchParams(window.location.search).get('rekod');
+  window.location.replace(alamatLaman() + (idRekod ? `?rekod=${encodeURIComponent(idRekod)}` : ''));
 }
 
 // ---------- Sekolah ----------

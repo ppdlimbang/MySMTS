@@ -731,26 +731,14 @@ body {
 .btn-utama { background: linear-gradient(110deg, #5147aa, #365ca9); box-shadow: 0 7px 16px rgb(64 77 160 / 18%); }
 .btn-utama:hover:not(:disabled) { background: linear-gradient(110deg, #5147aa, #365ca9); }
 
-dialog.dialog-laporan { width: min(920px, calc(100vw - 24px)); overflow: hidden; }
-dialog.dialog-laporan[open] { display: flex; flex-direction: column; }
-.dialog-laporan .dialog-kepala, .dialog-laporan .dialog-kaki { flex: none; }
-.dialog-laporan .dialog-isi { min-height: 0; overflow: auto; }
-.pratonton-laporan { width: 100%; margin: 0 auto; }
-.pratonton-laporan .cl-halaman {
-  width: 100%; max-width: 190mm; height: auto; min-height: 270mm; overflow: visible;
-  margin: 0 auto; border-radius: 10px; background: #fff;
-  box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
-}
+.btn-kongsi { width: 36px; min-width: 36px; height: 36px; padding: 7px; }
+.btn-kongsi svg { width: 18px; height: 18px; }
 
 @media (max-width: 640px) {
   main { padding-top: 16px; }
   .statistik.statistik-4 { gap: 10px; }
   .stat { padding: 14px; }
   .kad-isi { padding: 16px; }
-  .dialog-laporan .dialog-isi { padding: 12px; }
-  .dialog-laporan .dialog-kaki { flex-wrap: wrap; padding: 12px; }
-  .dialog-laporan .dialog-kaki .btn { flex: 1 1 145px; }
-  .pratonton-laporan .cl-halaman { min-height: 240mm; padding: 7mm; }
 }
 
 @media (prefers-reduced-motion: reduce) {

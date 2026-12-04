@@ -37,13 +37,17 @@ const keadaan = {
 let nomborMuat = 0;
 let logKeluarSendiri = false;
 let borang = null; // keadaan borang kiri
-let laporanAktif = null;
 
 const admin = () => keadaan.profil?.peranan === 'admin';
 const sekolahSaya = () => (keadaan.profil?.peranan === 'sekolah' ? keadaan.profil.sekolah?.id || null : null);
+const idRekodPautan = () => new URLSearchParams(window.location.search).get('rekod');
 // Sekolah hanya boleh mengurus Bahagian B rekod sendiri yang belum disahkan & ditutup oleh PPD.
 const bolehUrus = (r) => admin() || Boolean(sekolahSaya() && sekolahSaya() === r.sekolah_id && r.status !== 'Ditutup');
-const muatSemulaHalaman = (cari = '') => window.location.replace(alamatLaman() + cari);
+const muatSemulaHalaman = (cari = '') => {
+  const param = new URLSearchParams(cari.replace(/^\?/, ''));
+  if (!param.has('rekod') && idRekodPautan()) param.set('rekod', idRekodPautan());
+  window.location.replace(alamatLaman() + (param.size ? `?${param}` : ''));
+};
 
 // =====================================================================
 // Kepala: jam & pengguna
@@ -153,7 +157,10 @@ async function muatRekod({ tambah = false } = {}) {
 
   const dari = tambah ? keadaan.rekod.length : 0;
   const pilih = keadaan.profil ? PILIH_REKOD_LOG_MASUK : PILIH_REKOD;
-  const { data, error, count } = await terapPenapis(sb.from('rekod_lawatan').select(pilih, { count: 'exact' }), true)
+  let pertanyaan = sb.from('rekod_lawatan').select(pilih, { count: 'exact' });
+  if (idRekodPautan()) pertanyaan = pertanyaan.eq('id', idRekodPautan());
+  else pertanyaan = terapPenapis(pertanyaan, true);
+  const { data, error, count } = await pertanyaan
     .order('tarikh', { ascending: false })
     .order('masa', { ascending: false, nullsFirst: false })
     .order('dicipta_pada', { ascending: false })
@@ -254,6 +261,10 @@ function htmlGaleri(lampiran, label, namaSek) {
 }
 
 function htmlIsiSekarang(r) {
+  if (!keadaan.profil && idRekodPautan()) {
+    const tindakan = r.maklumbalas ? 'kemaskini maklumbalas' : 'isi maklumbalas';
+    return `<button type="button" class="btn-pautan" data-tindakan="log-masuk">Log masuk untuk ${tindakan}</button>`;
+  }
   if (r.maklumbalas) return '';
   if (!keadaan.profil) return '<button type="button" class="btn-pautan" data-tindakan="log-masuk">Isi sekarang</button>';
   if (!admin() && bolehUrus(r)) return `<button type="button" class="btn-pautan" data-tindakan="edit" data-id="${esc(r.id)}">Isi sekarang</button>`;
@@ -263,12 +274,25 @@ function htmlIsiSekarang(r) {
 function paparRekod() {
   const senarai = $('#senaraiRekod');
   const ada = keadaan.rekod.length > 0;
+  const pautanLangsung = Boolean(idRekodPautan());
+  $('#statistikUtama').hidden = pautanLangsung;
+  $('#barAlatRekod').hidden = pautanLangsung;
   $('#rekodKosong').hidden = ada;
   if (!ada) {
     const adaPenapis = keadaan.penapis.carian || keadaan.penapis.status !== 'SEMUA';
     $('#rekodKosongTeks').textContent = adaPenapis
       ? 'Tiada rekod lawatan yang sepadan dengan carian atau penapis semasa.'
-      : (admin() ? 'Belum ada rekod lawatan. Isi borang di sebelah kiri untuk merekod lawatan pertama.' : 'Belum ada rekod lawatan.');
+      : (idRekodPautan() ? 'Laporan ini tidak dijumpai atau pautan tidak lagi sah.' : (admin() ? 'Belum ada rekod lawatan. Isi borang di sebelah kiri untuk merekod lawatan pertama.' : 'Belum ada rekod lawatan.'));
+  }
+
+  const pautanInfo = $('#maklumatPautanSekolah');
+  const rekodPautan = idRekodPautan() ? keadaan.rekod.find((r) => r.id === idRekodPautan()) : null;
+  pautanInfo.hidden = !idRekodPautan();
+  if (idRekodPautan()) {
+    if (!rekodPautan) pautanInfo.textContent = 'Pautan ini tidak sepadan dengan rekod lawatan yang boleh dipaparkan.';
+    else if (!keadaan.profil) pautanInfo.textContent = `Laporan untuk ${namaSekolah(rekodPautan.sekolah_id) || 'sekolah ini'}. Log masuk menggunakan akaun sekolah berdaftar untuk mengisi maklumbalas dan tindakan.`;
+    else if (!admin() && sekolahSaya() !== rekodPautan.sekolah_id) pautanInfo.textContent = `Laporan ini untuk ${namaSekolah(rekodPautan.sekolah_id) || 'sekolah lain'}. Log masuk dengan akaun sekolah tersebut untuk mengisi maklumbalas dan tindakan.`;
+    else pautanInfo.textContent = 'Pautan ini membuka rekod lawatan sekolah yang dipilih sahaja.';
   }
 
   senarai.innerHTML = keadaan.rekod.map((r) => {
@@ -319,7 +343,9 @@ function paparRekod() {
         </div>
         <div class="rekod-kaki">
           ${butangUrus}
-          <button type="button" class="btn btn-garis btn-kecil" data-tindakan="laporan" data-id="${esc(r.id)}">Laporan &amp; pautan</button>
+          ${admin() ? `<button type="button" class="btn btn-garis btn-kecil btn-kongsi" data-tindakan="kongsi" data-id="${esc(r.id)}" title="Salin pautan untuk sekolah ini" aria-label="Salin pautan laporan untuk ${esc(namaSek)}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.7 6.8-4.4M8.6 13.3l6.8 4.4"/></svg>
+          </button>` : ''}
           <button type="button" class="btn btn-garis btn-kecil" data-tindakan="cetak" data-id="${esc(r.id)}">Cetak Laporan</button>
           <span class="cap-masa kanan">${r.ditutup_pada ? `Disahkan PPD: ${esc(formatCapMasa(r.ditutup_pada))}` : (r.maklumbalas_pada ? `Maklumbalas: ${esc(formatCapMasa(r.maklumbalas_pada))}` : `Direkod: ${esc(formatCapMasa(r.dicipta_pada))}`)}</span>
           ${admin() ? `<button type="button" class="btn btn-bahaya-garis btn-kecil" data-tindakan="padam" data-id="${esc(r.id)}">Padam</button>` : ''}
@@ -345,8 +371,11 @@ function klikSenaraiRekod(e) {
   }
   const rekod = keadaan.rekod.find((r) => r.id === b.dataset.id);
   if (!rekod) return;
+  if (t === 'kongsi') {
+    salinPautanRekod(rekod.id);
+    return;
+  }
   if (t === 'edit') editRekod(rekod);
-  if (t === 'laporan') bukaLaporan(rekod, true);
   if (t === 'cetak') cetakRekod(rekod, b);
   if (t === 'padam') padamRekod(rekod);
   if (t === 'tutup') tukarStatusPpd(rekod, 'Ditutup', b);
@@ -829,21 +858,20 @@ async function padamRekod(rekod) {
 }
 
 // =====================================================================
-// Cetak laporan (A4)
+// Kongsi pautan dan cetak laporan (A4)
 // =====================================================================
 
-function pautanLaporan(id) {
+function pautanRekodSekolah(id) {
   const url = new URL(alamatLaman(), window.location.href);
-  url.searchParams.set('laporan', id);
+  url.searchParams.set('rekod', id);
   return url.href;
 }
 
-async function salinPautanLaporan() {
-  if (!laporanAktif) return;
-  const pautan = pautanLaporan(laporanAktif.id);
+async function salinPautanRekod(id) {
+  const pautan = pautanRekodSekolah(id);
   try {
     await navigator.clipboard.writeText(pautan);
-    toast('Pautan laporan disalin.', 'berjaya');
+    toast('Pautan sekolah disalin. Hantar kepada sekolah berkenaan.', 'berjaya');
   } catch {
     const medan = document.createElement('textarea');
     medan.value = pautan;
@@ -854,52 +882,8 @@ async function salinPautanLaporan() {
     medan.select();
     const berjaya = document.execCommand('copy');
     medan.remove();
-    toast(berjaya ? 'Pautan laporan disalin.' : 'Pautan tidak dapat disalin. Salin pautan daripada bar alamat.', berjaya ? 'berjaya' : 'ralat');
+    toast(berjaya ? 'Pautan sekolah disalin. Hantar kepada sekolah berkenaan.' : `Pautan tidak dapat disalin: ${pautan}`, berjaya ? 'berjaya' : 'ralat', 8000);
   }
-}
-
-async function paparLaporan(rekod) {
-  laporanAktif = rekod;
-  $('#mesejLaporan').textContent = 'Laporan ini boleh dikongsi melalui pautan.';
-  try {
-    await sediakanUrlGambar((rekod.lampiran || []).map((l) => l.laluan));
-    isiCetakan($('#pratontonLaporan'), rekod, {
-      namaSekolah: namaSekolah(rekod.sekolah_id) || '-',
-      kodSekolah: kodSekolah(rekod.sekolah_id),
-      urlGambar,
-    });
-  } catch (err) {
-    $('#pratontonLaporan').replaceChildren();
-    $('#mesejLaporan').textContent = mesejRalat(err, 'Laporan tidak dapat disediakan.');
-  }
-}
-
-async function bukaLaporan(rekod, kemasKiniUrl = false) {
-  if (kemasKiniUrl) {
-    const url = new URL(window.location.href);
-    url.searchParams.set('laporan', rekod.id);
-    url.searchParams.delete('sebab');
-    history.replaceState(null, '', url);
-  }
-  $('#pratontonLaporan').innerHTML = '<div class="kad kosong"><p class="memuat">Memuatkan laporan</p></div>';
-  $('#dialogLaporan').showModal();
-  await paparLaporan(rekod);
-}
-
-async function bukaLaporanDaripadaPautan() {
-  const id = new URLSearchParams(window.location.search).get('laporan');
-  if (!id) return;
-  $('#pratontonLaporan').innerHTML = '<div class="kad kosong"><p class="memuat">Memuatkan laporan</p></div>';
-  $('#dialogLaporan').showModal();
-  const { data, error } = await sb.from('rekod_lawatan').select(PILIH_REKOD).eq('id', id).maybeSingle();
-  if (error || !data) {
-    laporanAktif = null;
-    $('#pratontonLaporan').replaceChildren();
-    $('#mesejLaporan').textContent = error ? mesejRalat(error, 'Laporan tidak dapat dimuatkan.') : 'Laporan tidak dijumpai atau tidak boleh diakses.';
-    return;
-  }
-  const rekod = { ...data, lampiran: [...(data.lampiran || [])].sort((a, b) => String(a.dicipta_pada).localeCompare(String(b.dicipta_pada))) };
-  await paparLaporan(rekod);
 }
 
 async function cetakRekod(rekod, butang) {
@@ -1230,21 +1214,9 @@ function pasangPeristiwa() {
   $('#btnAuditLagi').addEventListener('click', () => muatAudit(false));
 
   // Dialog (kecuali log masuk, diurus oleh log-masuk.js)
-  for (const id of ['#dialogSekolah', '#dialogKataLaluan', '#dialogGambar', '#dialogLaporan']) {
+  for (const id of ['#dialogSekolah', '#dialogKataLaluan', '#dialogGambar']) {
     $$('[data-tutup]', $(id)).forEach((b) => b.addEventListener('click', () => $(id).close()));
   }
-  $('#btnSalinPautan').addEventListener('click', salinPautanLaporan);
-  $('#btnCetakLaporan').addEventListener('click', () => {
-    if (laporanAktif) cetakRekod(laporanAktif, $('#btnCetakLaporan'));
-  });
-  $('#dialogLaporan').addEventListener('close', () => {
-    laporanAktif = null;
-    const url = new URL(window.location.href);
-    if (url.searchParams.has('laporan')) {
-      url.searchParams.delete('laporan');
-      history.replaceState(null, '', url);
-    }
-  });
   $('#dialogGambar').addEventListener('click', (e) => {
     if (e.target === e.currentTarget) e.currentTarget.close();
   });
@@ -1273,7 +1245,6 @@ async function mula() {
   }
   tetapBorang(null);
   await muatSemula();
-  await bukaLaporanDaripadaPautan();
   segarApabilaKembali();
 }
 
