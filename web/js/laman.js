@@ -25,7 +25,7 @@ const PILIH_REKOD_LOG_MASUK = PILIH_REKOD.replace('lampiran(id,jenis,laluan,dici
 const keadaan = {
   profil: null,
   sekolah: [], // admin: dengan emel & aktif; lain-lain: id, nama, kod sahaja
-  penapis: { carian: '', status: 'SEMUA' },
+  penapis: { carian: '', status: 'SEMUA', sekolahId: '' },
   rekod: [],
   rekodSaya: [], // sekolah: rekod lawatan sekolah sendiri yang belum ditutup (untuk pilihan borang)
   rekodSayaDitutup: 0, // sekolah: bilangan rekod yang telah disahkan & ditutup oleh PPD
@@ -108,6 +108,10 @@ async function muatSekolah() {
     if (error) throw error;
     keadaan.sekolah = data || [];
   }
+  $('#penapisSekolah').innerHTML = '<option value="">Semua sekolah</option>' + keadaan.sekolah
+    .map((s) => `<option value="${esc(s.id)}">${esc(s.nama)}${s.kod ? ` (${esc(s.kod)})` : ''}</option>`)
+    .join('');
+  $('#penapisSekolah').value = keadaan.penapis.sekolahId;
 }
 
 const cariSekolah = (id) => keadaan.sekolah.find((s) => s.id === id);
@@ -121,6 +125,7 @@ const kodSekolah = (id) => cariSekolah(id)?.kod || '';
 function terapPenapis(q, denganStatus) {
   const p = keadaan.penapis;
   if (denganStatus && p.status !== 'SEMUA') q = q.eq('status', p.status);
+  if (p.sekolahId) q = q.eq('sekolah_id', p.sekolahId);
   const c = bersihCarian(p.carian);
   if (c) {
     const syarat = ['nama_pegawai', 'jawatan', 'dapatan', 'maklumbalas'].map((k) => `${k}.ilike.*${c}*`);
@@ -423,6 +428,11 @@ function tandaPenapisStatus(status) {
 
 function tetapStatus(status) {
   tandaPenapisStatus(status);
+  muatSemula();
+}
+
+function tetapSekolah(sekolahId) {
+  keadaan.penapis.sekolahId = sekolahId;
   muatSemula();
 }
 
@@ -1156,6 +1166,7 @@ function pasangPeristiwa() {
     }, 350);
   });
   $('#penapisStatus').addEventListener('change', () => tetapStatus($('#penapisStatus').value));
+  $('#penapisSekolah').addEventListener('change', () => tetapSekolah($('#penapisSekolah').value));
   $$('.stat').forEach((b) => b.addEventListener('click', () => tetapStatus(b.dataset.status)));
   $('#btnLagi').addEventListener('click', () => muatRekod({ tambah: true }));
   $('#senaraiRekod').addEventListener('click', klikSenaraiRekod);
