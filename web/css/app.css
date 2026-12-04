@@ -722,6 +722,8 @@ body {
   background: rgb(255 255 255 / 42%);
 }
 .bahagian-b { background: rgb(255 249 230 / 62%); }
+.ingat-admin { margin-top: -4px; }
+.ingat-admin span { color: #3f4262; }
 
 .btn { border-radius: 11px; transition: filter .18s ease, transform .18s ease, box-shadow .18s ease; }
 .btn:hover:not(:disabled) { filter: brightness(1.06); }

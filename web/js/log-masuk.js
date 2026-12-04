@@ -15,10 +15,14 @@ const el = {
   borangAdmin: $('#borangAdmin'),
   emelAdmin: $('#emelAdmin'),
   kataLaluan: $('#kataLaluan'),
+  ingatAdmin: $('#ingatAdmin'),
   btnLogMasukAdmin: $('#btnLogMasukAdmin'),
 };
 
 const TIDAK_BERDAFTAR = 'Emel ini tidak didaftarkan atau telah dinyahaktifkan. Hubungi pentadbir PPD.';
+const KUNCI_INGAT_ADMIN = 'mysmts-ingat-admin';
+const KUNCI_MOD_SESI = 'mysmts-kaedah-sesi';
+el.ingatAdmin.checked = localStorage.getItem(KUNCI_INGAT_ADMIN) !== 'false';
 
 function mesej(teks, jenis = 'ralat') {
   paparMesej(el.mesej, teks, jenis);
@@ -92,6 +96,8 @@ el.borangSekolah.addEventListener('submit', async (e) => {
   }
   setSibuk(el.btnLogMasukSekolah, true, 'Log masuk…');
   try {
+    // Kekalkan tingkah laku asal: sesi sekolah disimpan merentas lawatan.
+    localStorage.setItem(KUNCI_MOD_SESI, 'kekal');
     await tamatkanSesiLama();
     const hasil = await logMasukSekolah(emel);
     if (hasil !== 'ok') throw ralatMesra(TIDAK_BERDAFTAR);
@@ -121,6 +127,9 @@ el.borangAdmin.addEventListener('submit', async (e) => {
   }
   setSibuk(el.btnLogMasukAdmin, true, 'Log masuk…');
   try {
+    const ingat = el.ingatAdmin.checked;
+    localStorage.setItem(KUNCI_INGAT_ADMIN, String(ingat));
+    localStorage.setItem(KUNCI_MOD_SESI, ingat ? 'kekal' : 'tab');
     await tamatkanSesiLama();
     const { error } = await sb.auth.signInWithPassword({ email: emel, password: kataLaluan });
     if (error) throw error;

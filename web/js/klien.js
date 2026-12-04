@@ -15,6 +15,25 @@ export const konfigSah = Boolean(
   KONFIG.supabaseUrl.startsWith('https://') && KONFIG.supabaseAnonKey && window.supabase?.createClient,
 );
 
+const KUNCI_MOD_SESI = 'mysmts-kaedah-sesi';
+const storanSesi = {
+  getItem(kunci) {
+    if (localStorage.getItem(KUNCI_MOD_SESI) === 'tab') return sessionStorage.getItem(kunci);
+    return localStorage.getItem(kunci) ?? sessionStorage.getItem(kunci);
+  },
+  setItem(kunci, nilai) {
+    const ingat = localStorage.getItem(KUNCI_MOD_SESI) !== 'tab';
+    const utama = ingat ? localStorage : sessionStorage;
+    const lain = ingat ? sessionStorage : localStorage;
+    utama.setItem(kunci, nilai);
+    lain.removeItem(kunci);
+  },
+  removeItem(kunci) {
+    localStorage.removeItem(kunci);
+    sessionStorage.removeItem(kunci);
+  },
+};
+
 export const sb = konfigSah
   ? window.supabase.createClient(KONFIG.supabaseUrl, KONFIG.supabaseAnonKey, {
       auth: {
@@ -23,6 +42,7 @@ export const sb = konfigSah
         detectSessionInUrl: false,
         flowType: 'implicit',
         storageKey: 'mysmts-sesi',
+        storage: storanSesi,
       },
       global: { headers: { 'x-client-info': 'mysmts-web/1.0' } },
     })
