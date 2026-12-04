@@ -58,6 +58,7 @@
     <div class="bekas" role="tablist">
       <button type="button" role="tab" data-paparan="rekod" aria-selected="true">Rekod Lawatan</button>
       <button type="button" role="tab" data-paparan="sekolah" aria-selected="false">Sekolah</button>
+      <button type="button" role="tab" data-paparan="analisis" aria-selected="false">Analisis</button>
       <button type="button" role="tab" data-paparan="audit" aria-selected="false">Log Audit</button>
     </div>
   </nav>
@@ -298,6 +299,44 @@
           <span id="infoAudit"></span>
           <div><button type="button" class="btn btn-garis btn-kecil" id="btnAuditLagi">Muat lagi</button></div>
         </div>
+      </section>
+
+      <!-- ================= ANALISIS LAPORAN ================= -->
+      <section id="paparan-analisis" data-paparan-panel="analisis" hidden>
+        <div class="tajuk-bahagian">
+          <div>
+            <h2>Analisis Laporan Lawatan</h2>
+            <p>Ringkasan rekod lawatan mengikut sekolah, bulan dan status tindakan.</p>
+          </div>
+          <button type="button" class="btn btn-garis" id="btnMuatAnalisis">Muat semula</button>
+        </div>
+
+        <div class="kad analisis-penapis">
+          <label class="medan">
+            <span>Bulan lawatan</span>
+            <select class="input" id="analisisBulan"><option value="">Semua bulan</option></select>
+          </label>
+          <label class="medan">
+            <span>Nama sekolah</span>
+            <select class="input" id="analisisSekolah"><option value="">Semua sekolah</option></select>
+          </label>
+        </div>
+
+        <div id="analisisRingkasan" class="statistik statistik-4" aria-label="Ringkasan analisis">
+          <article class="stat analisis-stat"><span class="stat-label">Jumlah lawatan</span><strong class="stat-nilai" id="analisisJumlah">0</strong></article>
+          <article class="stat analisis-stat"><span class="stat-label">Menunggu maklumbalas</span><strong class="stat-nilai" id="analisisMenunggu">0</strong></article>
+          <article class="stat analisis-stat"><span class="stat-label">Dalam tindakan</span><strong class="stat-nilai" id="analisisTindakan">0</strong></article>
+          <article class="stat analisis-stat"><span class="stat-label">Selesai / ditutup</span><strong class="stat-nilai" id="analisisSelesai">0</strong></article>
+        </div>
+
+        <div id="analisisJadualBalut" class="kad jadual-balut">
+          <table class="jadual jadual-analisis">
+            <thead><tr><th>Sekolah</th><th>Bulan</th><th>Jumlah lawatan</th><th>Menunggu maklumbalas</th><th>Dalam tindakan</th><th>Menunggu pengesahan PPD</th><th>Ditutup</th></tr></thead>
+            <tbody id="jadualAnalisis"></tbody>
+          </table>
+        </div>
+        <p id="analisisKosong" class="kad kosong" hidden>Tiada rekod yang sepadan dengan penapis dipilih.</p>
+        <p id="analisisDikemasKini" class="cap-masa ruang-atas"></p>
       </section>
     </div>
   </main>

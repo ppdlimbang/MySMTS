@@ -26,6 +26,7 @@ const keadaan = {
   profil: null,
   sekolah: [], // admin: dengan emel & aktif; lain-lain: id, nama, kod sahaja
   penapis: { carian: '', status: 'SEMUA', sekolahId: '' },
+  rekodAnalisis: [],
   rekod: [],
   rekodSaya: [], // sekolah: rekod lawatan sekolah sendiri yang belum ditutup (untuk pilihan borang)
   rekodSayaDitutup: 0, // sekolah: bilangan rekod yang telah disahkan & ditutup oleh PPD
@@ -926,11 +927,98 @@ async function tukarPaparan(nama) {
     paparSekolah();
     muatSekolah().then(paparSekolah).catch((e) => toast(mesejRalat(e), 'ralat'));
   }
+  if (nama === 'analisis') muatAnalisis();
   if (nama === 'audit') muatAudit(true);
   if (nama === 'rekod') {
     await muatSekolah().catch(() => {});
     if (!borang?.ubah) tetapBorang(borang?.rekod || null);
     muatSemula();
+  }
+}
+
+const BULAN_ANALISIS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+
+function labelBulanAnalisis(kunci) {
+  const padan = /^(\d{4})-(\d{2})$/.exec(kunci || '');
+  return padan ? `${BULAN_ANALISIS[Number(padan[2]) - 1] || ''} ${padan[1]}` : 'Tarikh tiada';
+}
+
+function isiPenapisAnalisis() {
+  const bulan = $('#analisisBulan');
+  const sekolah = $('#analisisSekolah');
+  const bulanDipilih = bulan.value;
+  const sekolahDipilih = sekolah.value;
+  const bulanUnik = [...new Set(keadaan.rekodAnalisis.map((r) => String(r.tarikh || '').slice(0, 7)).filter((x) => /^\d{4}-\d{2}$/.test(x)))].sort().reverse();
+  bulan.innerHTML = '<option value="">Semua bulan</option>' + bulanUnik.map((x) => `<option value="${x}">${esc(labelBulanAnalisis(x))}</option>`).join('');
+  sekolah.innerHTML = '<option value="">Semua sekolah</option>' + keadaan.sekolah.map((s) => `<option value="${esc(s.id)}">${esc(s.nama)}</option>`).join('');
+  bulan.value = bulanUnik.includes(bulanDipilih) ? bulanDipilih : '';
+  sekolah.value = keadaan.sekolah.some((s) => s.id === sekolahDipilih) ? sekolahDipilih : '';
+}
+
+function paparAnalisis() {
+  const bulanDipilih = $('#analisisBulan').value;
+  const sekolahDipilih = $('#analisisSekolah').value;
+  const data = keadaan.rekodAnalisis.filter((r) => {
+    const bulan = String(r.tarikh || '').slice(0, 7);
+    return (!bulanDipilih || bulan === bulanDipilih) && (!sekolahDipilih || r.sekolah_id === sekolahDipilih);
+  });
+  const ringkasan = { jumlah: data.length, menunggu: 0, tindakan: 0, selesai: 0, ditutup: 0 };
+  const kumpulan = new Map();
+  for (const r of data) {
+    if (r.status === 'Menunggu Maklumbalas') ringkasan.menunggu += 1;
+    if (r.status === 'Dalam Tindakan') ringkasan.tindakan += 1;
+    if (r.status === 'Selesai') ringkasan.selesai += 1;
+    if (r.status === 'Ditutup') ringkasan.ditutup += 1;
+    const bulan = String(r.tarikh || '').slice(0, 7);
+    const kunci = `${r.sekolah_id || ''}|${bulan}`;
+    if (!kumpulan.has(kunci)) kumpulan.set(kunci, {
+      sekolah: namaSekolah(r.sekolah_id) || 'Sekolah tidak diketahui', bulan, jumlah: 0,
+      menunggu: 0, tindakan: 0, selesai: 0, ditutup: 0,
+    });
+    const g = kumpulan.get(kunci);
+    g.jumlah += 1;
+    if (r.status === 'Menunggu Maklumbalas') g.menunggu += 1;
+    if (r.status === 'Dalam Tindakan') g.tindakan += 1;
+    if (r.status === 'Selesai') g.selesai += 1;
+    if (r.status === 'Ditutup') g.ditutup += 1;
+  }
+  $('#analisisJumlah').textContent = String(ringkasan.jumlah);
+  $('#analisisMenunggu').textContent = String(ringkasan.menunggu);
+  $('#analisisTindakan').textContent = String(ringkasan.tindakan);
+  $('#analisisSelesai').textContent = String(ringkasan.selesai + ringkasan.ditutup);
+  const baris = [...kumpulan.values()].sort((a, b) => a.sekolah.localeCompare(b.sekolah, 'ms') || b.bulan.localeCompare(a.bulan));
+  $('#jadualAnalisis').innerHTML = baris.map((r) => `
+    <tr><td><strong>${esc(r.sekolah)}</strong></td><td>${esc(labelBulanAnalisis(r.bulan))}</td>
+      <td>${r.jumlah}</td><td>${r.menunggu}</td><td>${r.tindakan}</td><td>${r.selesai}</td><td>${r.ditutup}</td></tr>`).join('');
+  $('#analisisJadualBalut').hidden = baris.length === 0;
+  $('#analisisKosong').hidden = baris.length > 0;
+}
+
+async function muatAnalisis() {
+  const butang = $('#btnMuatAnalisis');
+  setSibuk(butang, true, 'Memuatkan…');
+  $('#jadualAnalisis').innerHTML = '<tr><td colspan="7" class="redup">Memuatkan analisis laporan…</td></tr>';
+  $('#analisisJadualBalut').hidden = false;
+  $('#analisisKosong').hidden = true;
+  try {
+    const saiz = 500;
+    const semua = [];
+    for (let dari = 0; ; dari += saiz) {
+      const { data, error } = await sb.from('rekod_lawatan').select('sekolah_id,tarikh,status')
+        .order('tarikh', { ascending: false }).range(dari, dari + saiz - 1);
+      if (error) throw error;
+      semua.push(...(data || []));
+      if (!data || data.length < saiz) break;
+    }
+    keadaan.rekodAnalisis = semua;
+    isiPenapisAnalisis();
+    paparAnalisis();
+    $('#analisisDikemasKini').textContent = `Data dikemas kini: ${formatCapMasa(new Date().toISOString())} · ${semua.length} rekod`;
+  } catch (err) {
+    $('#jadualAnalisis').innerHTML = `<tr><td colspan="7">${esc(mesejRalat(err, 'Analisis tidak dapat dimuatkan.'))}</td></tr>`;
+    toast(mesejRalat(err, 'Analisis tidak dapat dimuatkan.'), 'ralat');
+  } finally {
+    setSibuk(butang, false);
   }
 }
 
@@ -1223,6 +1311,9 @@ function pasangPeristiwa() {
   $('#borangSekolah').addEventListener('submit', simpanSekolah);
   $('#btnMuatSemulaAudit').addEventListener('click', () => muatAudit(true));
   $('#btnAuditLagi').addEventListener('click', () => muatAudit(false));
+  $('#btnMuatAnalisis').addEventListener('click', muatAnalisis);
+  $('#analisisBulan').addEventListener('change', paparAnalisis);
+  $('#analisisSekolah').addEventListener('change', paparAnalisis);
 
   // Dialog (kecuali log masuk, diurus oleh log-masuk.js)
   for (const id of ['#dialogSekolah', '#dialogKataLaluan', '#dialogGambar']) {

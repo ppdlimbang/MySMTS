@@ -733,6 +733,15 @@ body {
 
 .btn-kongsi { width: 36px; min-width: 36px; height: 36px; padding: 7px; }
 .btn-kongsi svg { width: 18px; height: 18px; }
+.analisis-penapis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 16px; margin-bottom: 18px; }
+.analisis-stat { cursor: default; }
+.analisis-stat .stat-nilai { display: block; color: #302d65; }
+.jadual-balut { overflow-x: auto; }
+.jadual-analisis { min-width: 850px; }
+
+@media (max-width: 640px) {
+  .analisis-penapis { grid-template-columns: 1fr; }
+}
 
 @media (max-width: 640px) {
   main { padding-top: 16px; }
