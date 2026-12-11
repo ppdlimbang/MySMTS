@@ -26,8 +26,7 @@ Nilai contoh yang digunakan dalam panduan ini:
 
 Di papan pemuka Supabase, buka **SQL Editor**. Tampal dan jalankan setiap fail berikut **mengikut urutan**, satu fail setiap kali:
 
-1. `supabase/migrations/20261125000000_skema_awal.sql`: jadual, RLS, storan dan audit
-2. `supabase/migrations/20261125000100_senarai_sekolah.sql`: 17 sekolah awal daerah Limbang
+Jalankan semua fail dalam `supabase/migrations/` mengikut urutan nama fail. Migrasi tersebut termasuk skema, senarai sekolah, log masuk sekolah, paparan awam, pengesahan PPD dan medan **Tidak Perlu Maklumbalas**. Medan terkini ini menyekat sekolah daripada menghantar maklumbalas atau gambar bagi lawatan yang ditandakan tidak memerlukan tindakan.
 
 Jika anda menggunakan Supabase CLI, jalankan:
 
@@ -134,6 +133,7 @@ Hasilnya (boleh disemak di **Authentication → Sign In / Providers** dan **URL 
 - **Pentadbir lupa kata laluan:** di **Authentication → Users**, padam akaun tersebut, kemudian ulang langkah 3 (bahagian 2 dan 3) dengan kata laluan baharu.
 - **Disyaki penyalahgunaan log masuk sekolah:** semak tab **Log Audit** (Akaun — Log masuk sekolah). Nyahaktifkan sekolah tersebut serta-merta jika perlu.
 - **Pengesahan tindakan sekolah:** rekod yang dilaporkan *Selesai* oleh sekolah dipaparkan dalam kad **Menunggu Pengesahan PPD**. Semak maklumbalas dan gambar bukti, kemudian klik **Sahkan & Tutup** pada kad rekod. Rekod yang ditutup tidak boleh diubah oleh sekolah; klik **Buka Semula** jika tindakan lanjut diperlukan.
+- **Perlu / Tidak Perlu Maklumbalas:** semasa mengisi Bahagian A, pegawai memilih sama ada sekolah perlu memberi maklumbalas. Jika **Tidak Perlu Maklumbalas** dipilih, Bahagian B disembunyikan dan sekolah tidak boleh menghantar maklumbalas atau gambar bagi rekod itu. Pilihan ini hanya boleh dibuat oleh pegawai PPD dan boleh ditukar melalui **Kemaskini Rekod**.
 - **Laporan:** gunakan **Cetak Laporan** pada setiap rekod untuk mencetak atau menyimpan laporan A4 (PDF).
 - **Siasatan:** tab **Log Audit** menunjukkan siapa mengubah apa dan bila, serta setiap log masuk sekolah dan pertukaran kata laluan.
 

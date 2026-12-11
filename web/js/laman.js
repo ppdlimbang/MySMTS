@@ -17,7 +17,7 @@ const MAKS_GAMBAR = 10;
 const TEMPOH_URL_SAAT = 3600;
 const SAIZ_AUDIT = 50;
 const PILIH_REKOD = [
-  'id', 'sekolah_id', 'tarikh', 'masa', 'nama_pegawai', 'jawatan', 'dapatan', 'maklumbalas', 'status',
+  'id', 'sekolah_id', 'tarikh', 'masa', 'nama_pegawai', 'jawatan', 'dapatan', 'maklumbalas', 'status', 'tindakan_tidak_diperlukan',
   'dicipta_pada', 'maklumbalas_pada', 'ditutup_pada', 'lampiran(id,jenis,laluan,dicipta_pada)',
 ].join(',');
 const PILIH_REKOD_LOG_MASUK = PILIH_REKOD.replace('lampiran(id,jenis,laluan,dicipta_pada)', 'lampiran(id,jenis,laluan,dimuat_naik_oleh,dicipta_pada)');
@@ -30,6 +30,7 @@ const keadaan = {
   rekod: [],
   rekodSaya: [], // sekolah: rekod lawatan sekolah sendiri yang belum ditutup (untuk pilihan borang)
   rekodSayaDitutup: 0, // sekolah: bilangan rekod yang telah disahkan & ditutup oleh PPD
+  rekodSayaTiadaTindakan: 0,
   jumlah: 0,
   urlGambar: new Map(), // laluan -> { url, tamat }
   auditDari: 0,
@@ -43,7 +44,9 @@ const admin = () => keadaan.profil?.peranan === 'admin';
 const sekolahSaya = () => (keadaan.profil?.peranan === 'sekolah' ? keadaan.profil.sekolah?.id || null : null);
 const idRekodPautan = () => new URLSearchParams(window.location.search).get('rekod');
 // Sekolah hanya boleh mengurus Bahagian B rekod sendiri yang belum disahkan & ditutup oleh PPD.
-const bolehUrus = (r) => admin() || Boolean(sekolahSaya() && sekolahSaya() === r.sekolah_id && r.status !== 'Ditutup');
+const bolehUrus = (r) => admin() || Boolean(sekolahSaya() && sekolahSaya() === r.sekolah_id && r.status !== 'Ditutup' && !r.tindakan_tidak_diperlukan);
+const labelStatusRekod = (r) => r.tindakan_tidak_diperlukan ? 'Tidak Perlu Maklumbalas' : labelStatus(r.status);
+const kelasStatusRekod = (r) => r.tindakan_tidak_diperlukan ? 'lencana-tidak-perlu' : kelasStatus(r.status);
 const muatSemulaHalaman = (cari = '') => {
   const param = new URLSearchParams(cari.replace(/^\?/, ''));
   if (!param.has('rekod') && idRekodPautan()) param.set('rekod', idRekodPautan());
@@ -125,7 +128,10 @@ const kodSekolah = (id) => cariSekolah(id)?.kod || '';
 
 function terapPenapis(q, denganStatus) {
   const p = keadaan.penapis;
-  if (denganStatus && p.status !== 'SEMUA') q = q.eq('status', p.status);
+  if (denganStatus && p.status === 'TIDAK_PERLU_TINDAKAN') q = q.eq('tindakan_tidak_diperlukan', true);
+  else if (denganStatus && p.status !== 'SEMUA') {
+    q = q.eq('status', p.status).eq('tindakan_tidak_diperlukan', false);
+  }
   if (p.sekolahId) q = q.eq('sekolah_id', p.sekolahId);
   const c = bersihCarian(p.carian);
   if (c) {
@@ -142,13 +148,16 @@ function terapPenapis(q, denganStatus) {
 }
 
 async function muatStatistik() {
-  const kira = (status) => {
+  const kira = (status, perlu) => {
     let q = sb.from('rekod_lawatan').select('id', { count: 'exact', head: true });
     if (status) q = q.eq('status', status);
+    if (perlu !== undefined) q = q.eq('tindakan_tidak_diperlukan', perlu);
     return q;
   };
-  const hasil = await Promise.all([kira(null), kira('Menunggu Maklumbalas'), kira('Selesai'), kira('Ditutup')]);
-  ['#statJumlah', '#statMenunggu', '#statSelesai', '#statDitutup'].forEach((s, i) => {
+  const hasil = await Promise.all([
+    kira(null), kira('Menunggu Maklumbalas', false), kira('Selesai', false), kira('Ditutup', false), kira(null, true),
+  ]);
+  ['#statJumlah', '#statMenunggu', '#statSelesai', '#statDitutup', '#statTiadaTindakan'].forEach((s, i) => {
     $(s).textContent = hasil[i].error ? '–' : String(hasil[i].count ?? 0);
   });
 }
@@ -228,8 +237,9 @@ async function muatRekodSaya() {
   // Rekod yang telah ditutup oleh PPD tidak lagi boleh dikemas kini oleh sekolah.
   const semua = data || [];
   keadaan.rekodSayaDitutup = semua.filter((r) => r.status === 'Ditutup').length;
+  keadaan.rekodSayaTiadaTindakan = semua.filter((r) => r.tindakan_tidak_diperlukan).length;
   // Rekod yang belum diberi maklumbalas dipaparkan dahulu.
-  keadaan.rekodSaya = semua.filter((r) => r.status !== 'Ditutup')
+  keadaan.rekodSaya = semua.filter((r) => r.status !== 'Ditutup' && !r.tindakan_tidak_diperlukan)
     .sort((a, b) => Number(Boolean(a.maklumbalas)) - Number(Boolean(b.maklumbalas)));
   $('#pilihRekodSekolah').innerHTML = '<option value="">— Pilih rekod lawatan —</option>' + keadaan.rekodSaya.map((r) => `<option value="${esc(r.id)}">${esc(formatTarikh(r.tarikh))} · ${esc(r.nama_pegawai)} · ${esc(r.maklumbalas ? labelStatus(r.status) : 'Menunggu maklumbalas')}</option>`).join('');
   if (!borang) paparPanelBorang();
@@ -267,6 +277,7 @@ function htmlGaleri(lampiran, label, namaSek) {
 }
 
 function htmlIsiSekarang(r) {
+  if (r.tindakan_tidak_diperlukan) return '';
   if (!keadaan.profil && idRekodPautan()) {
     const tindakan = r.maklumbalas ? 'kemaskini maklumbalas' : 'isi maklumbalas';
     return `<button type="button" class="btn-pautan" data-tindakan="log-masuk">Log masuk untuk ${tindakan}</button>`;
@@ -296,6 +307,7 @@ function paparRekod() {
   pautanInfo.hidden = !idRekodPautan();
   if (idRekodPautan()) {
     if (!rekodPautan) pautanInfo.textContent = 'Pautan ini tidak sepadan dengan rekod lawatan yang boleh dipaparkan.';
+    else if (rekodPautan.tindakan_tidak_diperlukan) pautanInfo.textContent = `PPD telah menetapkan bahawa sekolah ${namaSekolah(rekodPautan.sekolah_id) || 'ini'} tidak perlu menghantar maklumbalas atau membuat tindakan bagi lawatan ini.`;
     else if (!keadaan.profil) pautanInfo.textContent = `Laporan untuk ${namaSekolah(rekodPautan.sekolah_id) || 'sekolah ini'}. Log masuk menggunakan akaun sekolah berdaftar untuk mengisi maklumbalas dan tindakan.`;
     else if (!admin() && sekolahSaya() !== rekodPautan.sekolah_id) pautanInfo.textContent = `Laporan ini untuk ${namaSekolah(rekodPautan.sekolah_id) || 'sekolah lain'}. Log masuk dengan akaun sekolah tersebut untuk mengisi maklumbalas dan tindakan.`;
     else pautanInfo.textContent = 'Pautan ini membuka rekod lawatan sekolah yang dipilih sahaja.';
@@ -310,11 +322,15 @@ function paparRekod() {
     const sedangDiedit = borang?.rekod?.id === r.id;
     let butangUrus = '';
     if (admin()) {
-      butangUrus = `<button type="button" class="btn btn-utama btn-kecil" data-tindakan="edit" data-id="${esc(r.id)}">Kemaskini / Isi Sekolah</button>`;
-      // Sentiasa ada satu butang PPD: "Sahkan & Tutup" (rekod terbuka) atau "Buka Semula" (rekod ditutup).
-      butangUrus += r.status === 'Ditutup'
-        ? `<button type="button" class="btn btn-garis btn-kecil" data-tindakan="buka" data-id="${esc(r.id)}">Buka Semula</button>`
-        : `<button type="button" class="btn ${r.status === 'Selesai' ? 'btn-hijau' : 'btn-garis-hijau'} btn-kecil" data-tindakan="tutup" data-id="${esc(r.id)}">Sahkan &amp; Tutup</button>`;
+      butangUrus = `<button type="button" class="btn btn-utama btn-kecil" data-tindakan="edit" data-id="${esc(r.id)}">${r.tindakan_tidak_diperlukan ? 'Kemaskini Rekod' : 'Kemaskini / Isi Sekolah'}</button>`;
+      if (!r.tindakan_tidak_diperlukan) {
+        // Sentiasa ada satu butang PPD: "Sahkan & Tutup" atau "Buka Semula".
+        butangUrus += r.status === 'Ditutup'
+          ? `<button type="button" class="btn btn-garis btn-kecil" data-tindakan="buka" data-id="${esc(r.id)}">Buka Semula</button>`
+          : `<button type="button" class="btn ${r.status === 'Selesai' ? 'btn-hijau' : 'btn-garis-hijau'} btn-kecil" data-tindakan="tutup" data-id="${esc(r.id)}">Sahkan &amp; Tutup</button>`;
+      }
+    } else if (r.tindakan_tidak_diperlukan && sekolahSaya() === r.sekolah_id) {
+      butangUrus = '<span class="nota-ditutup nota-tidak-perlu">Tidak Perlu Maklumbalas</span>';
     } else if (sekolahSaya() && sekolahSaya() === r.sekolah_id && r.status === 'Ditutup') {
       butangUrus = '<span class="nota-ditutup">Disahkan &amp; ditutup oleh PPD · tidak boleh diubah</span>';
     } else if (bolehUrus(r)) {
@@ -327,7 +343,7 @@ function paparRekod() {
             <p class="rekod-meta">${esc(formatTarikh(r.tarikh))}${masa ? ` · ${esc(masa)}` : ''}${kod ? ` · ${esc(kod)}` : ''}</p>
             <h3>${esc(namaSek)}</h3>
           </div>
-          <span class="lencana ${kelasStatus(r.status)}">${esc(labelStatus(r.status))}</span>
+          <span class="lencana ${kelasStatusRekod(r)}">${esc(labelStatusRekod(r))}</span>
         </div>
         <div class="rekod-badan">
           <div class="pegawai">
@@ -343,7 +359,9 @@ function paparRekod() {
             <h4>Maklumbalas &amp; tindakan sekolah</h4>
             ${r.maklumbalas
               ? `<div class="teks">${esc(r.maklumbalas)}</div>`
-              : `<div class="teks-kosong"><span>Belum ada maklumbalas daripada sekolah.</span>${htmlIsiSekarang(r)}</div>`}
+              : r.tindakan_tidak_diperlukan
+                ? '<div class="teks-kosong teks-tidak-perlu"><span>Maklumbalas dan tindakan sekolah tidak diperlukan.</span></div>'
+                : `<div class="teks-kosong"><span>Belum ada maklumbalas daripada sekolah.</span>${htmlIsiSekarang(r)}</div>`}
             ${htmlGaleri(bukti, 'Gambar bukti sekolah', namaSek)}
           </div>
         </div>
@@ -449,6 +467,14 @@ function bukaGambar(url, kapsyen) {
 // Borang kiri (cipta / kemaskini / maklumbalas sekolah)
 // =====================================================================
 
+/** Pegawai PPD memilih "Tidak Perlu Maklumbalas" dalam Bahagian A. Sentiasa false bagi sekolah. */
+const tidakPerluDipilih = () => Boolean(admin() && borang && $('#maklumbalasTidakPerlu').checked);
+
+/** Bahagian B hanya dipaparkan jika maklumbalas sekolah diperlukan. */
+function paparBahagianB() {
+  $('#bahagianB').hidden = tidakPerluDipilih();
+}
+
 /** Paparan panel borang mengikut peranan dan mod semasa. */
 function paparPanelBorang() {
   const mod = borang?.mod || (keadaan.profil ? 'tunggu' : 'awam');
@@ -466,6 +492,8 @@ function paparPanelBorang() {
     $('#kunciTajuk').textContent = `Anda log masuk sebagai ${nama}`;
     if (keadaan.rekodSaya.length) {
       $('#kunciTeks').textContent = `${menunggu ? `${menunggu} rekod lawatan menunggu maklumbalas anda.` : 'Semua rekod lawatan telah diberi maklumbalas.'} Pilih rekod di bawah (atau klik "Isi maklumbalas" pada rekod dalam senarai) untuk mengisi Bahagian B. Pilih "Selesai" apabila tindakan lengkap untuk dihantar kepada PPD bagi pengesahan.`;
+    } else if (keadaan.rekodSayaTiadaTindakan) {
+      $('#kunciTeks').textContent = `PPD menetapkan bahawa sekolah ${nama} tidak perlu membuat tindakan atau menghantar maklumbalas bagi rekod yang ditandakan.`;
     } else if (keadaan.rekodSayaDitutup) {
       $('#kunciTeks').textContent = `Semua rekod lawatan ${nama} telah disahkan dan ditutup oleh PPD. Tiada maklumbalas yang perlu diisi buat masa ini.`;
     } else {
@@ -478,6 +506,7 @@ function paparPanelBorang() {
   // Bahagian A (dapatan pegawai) hanya untuk Admin PPD; sekolah & orang awam hanya melihat Bahagian B.
   $('#bahagianA').hidden = !admin();
   $('#bahagianA').disabled = !admin();
+  paparBahagianB();
   const rujukan = $('#rujukanRekod');
   rujukan.hidden = mod !== 'sekolah';
   if (mod === 'sekolah') {
@@ -544,6 +573,8 @@ function tetapBorang(rekod) {
   $('#fJawatan').value = rekod?.jawatan || '';
   $('#fDapatan').value = rekod?.dapatan || '';
   $('#fMaklumbalas').value = rekod?.maklumbalas || '';
+  $('#maklumbalasPerlu').checked = !rekod?.tindakan_tidak_diperlukan;
+  $('#maklumbalasTidakPerlu').checked = Boolean(rekod?.tindakan_tidak_diperlukan);
   let status = rekod?.status || 'Menunggu Maklumbalas';
   // Rekod "Ditutup" dipaparkan sebagai "Selesai" dalam Bahagian B; penutupan dikekalkan semasa simpan.
   if (status === 'Ditutup') status = 'Selesai';
@@ -681,6 +712,7 @@ async function tambahGambar(input, jenis) {
 }
 
 function nilaiBorangRekod() {
+  const tidakPerlu = tidakPerluDipilih();
   return {
     sekolah_id: $('#fSekolah').value,
     tarikh: $('#fTarikh').value,
@@ -688,9 +720,11 @@ function nilaiBorangRekod() {
     nama_pegawai: $('#fPegawai').value.trim(),
     jawatan: $('#fJawatan').value.trim(),
     dapatan: $('#fDapatan').value.trim(),
-    maklumbalas: $('#fMaklumbalas').value.trim() || null,
+    // Bahagian B disembunyikan apabila maklumbalas tidak diperlukan: kekalkan nilai asal rekod.
+    maklumbalas: tidakPerlu ? borang.rekod?.maklumbalas || null : $('#fMaklumbalas').value.trim() || null,
+    tindakan_tidak_diperlukan: tidakPerlu,
     // Kemaskini oleh PPD pada rekod yang telah ditutup kekal "Ditutup" melainkan status Bahagian B ditukar.
-    status: borang?.mod !== 'sekolah' && borang?.rekod?.status === 'Ditutup' && $('#fStatus').value === 'Selesai'
+    status: tidakPerlu ? borang.rekod?.status || 'Menunggu Maklumbalas' : borang?.mod !== 'sekolah' && borang?.rekod?.status === 'Ditutup' && $('#fStatus').value === 'Selesai'
       ? 'Ditutup' : $('#fStatus').value,
   };
 }
@@ -742,11 +776,14 @@ async function simpanRekod(e) {
   } catch (err) {
     borang.menyimpan = false;
     setSibuk(btn, false);
-    if (/ditutup oleh PPD/.test(err?.message || '')) {
-      // PPD telah menutup rekod ini sejak borang dibuka: tutup borang dan segarkan paparan.
+    const tidakPerlu = /tidak memerlukan maklumbalas/.test(err?.message || '');
+    if (tidakPerlu || /ditutup oleh PPD/.test(err?.message || '')) {
+      // PPD telah menutup rekod ini (atau menetapkan "Tidak Perlu Maklumbalas") sejak borang dibuka: tutup borang dan segarkan paparan.
       borang.ubah = false;
       tetapBorang(null);
-      toast('Rekod ini telah disahkan dan ditutup oleh PPD. Maklumbalas tidak boleh diubah lagi.', 'amaran', 7000);
+      toast(tidakPerlu
+        ? 'PPD telah menetapkan bahawa rekod ini tidak perlu maklumbalas sekolah.'
+        : 'Rekod ini telah disahkan dan ditutup oleh PPD. Maklumbalas tidak boleh diubah lagi.', 'amaran', 7000);
       await muatSemula();
       return;
     }
@@ -812,7 +849,8 @@ async function muatNaikSatu(rekodId, jenis, blob) {
  */
 async function prosesGambar(rekodId, kemajuan = () => {}) {
   let gagal = 0;
-  const semuaSedia = [...borang.sedia.dapatan, ...borang.sedia.maklumbalas];
+  const abaiB = tidakPerluDipilih(); // Bahagian B tersembunyi: abaikan perubahan gambarnya.
+  const semuaSedia = [...borang.sedia.dapatan, ...(abaiB ? [] : borang.sedia.maklumbalas)];
 
   for (const lid of borang.buang) {
     const l = semuaSedia.find((x) => x.id === lid);
@@ -828,7 +866,7 @@ async function prosesGambar(rekodId, kemajuan = () => {}) {
   }
 
   const tugas = ['dapatan', 'maklumbalas']
-    .filter((jenis) => jenis === 'maklumbalas' || admin())
+    .filter((jenis) => (jenis === 'maklumbalas' ? !abaiB : admin()))
     .flatMap((jenis) => borang.baru[jenis].map((g) => ({ jenis, blob: g.blob })));
   let siap = 0;
   let seterusnya = 0;
@@ -962,34 +1000,41 @@ function paparAnalisis() {
     const bulan = String(r.tarikh || '').slice(0, 7);
     return (!bulanDipilih || bulan === bulanDipilih) && (!sekolahDipilih || r.sekolah_id === sekolahDipilih);
   });
-  const ringkasan = { jumlah: data.length, menunggu: 0, tindakan: 0, selesai: 0, ditutup: 0 };
+  const ringkasan = { jumlah: data.length, menunggu: 0, tindakan: 0, selesai: 0, ditutup: 0, tidakPerlu: 0 };
   const kumpulan = new Map();
   for (const r of data) {
-    if (r.status === 'Menunggu Maklumbalas') ringkasan.menunggu += 1;
-    if (r.status === 'Dalam Tindakan') ringkasan.tindakan += 1;
-    if (r.status === 'Selesai') ringkasan.selesai += 1;
-    if (r.status === 'Ditutup') ringkasan.ditutup += 1;
+    if (r.tindakan_tidak_diperlukan) ringkasan.tidakPerlu += 1;
+    else {
+      if (r.status === 'Menunggu Maklumbalas') ringkasan.menunggu += 1;
+      if (r.status === 'Dalam Tindakan') ringkasan.tindakan += 1;
+      if (r.status === 'Selesai') ringkasan.selesai += 1;
+      if (r.status === 'Ditutup') ringkasan.ditutup += 1;
+    }
     const bulan = String(r.tarikh || '').slice(0, 7);
     const kunci = `${r.sekolah_id || ''}|${bulan}`;
     if (!kumpulan.has(kunci)) kumpulan.set(kunci, {
       sekolah: namaSekolah(r.sekolah_id) || 'Sekolah tidak diketahui', bulan, jumlah: 0,
-      menunggu: 0, tindakan: 0, selesai: 0, ditutup: 0,
+      menunggu: 0, tindakan: 0, selesai: 0, ditutup: 0, tidakPerlu: 0,
     });
     const g = kumpulan.get(kunci);
     g.jumlah += 1;
-    if (r.status === 'Menunggu Maklumbalas') g.menunggu += 1;
-    if (r.status === 'Dalam Tindakan') g.tindakan += 1;
-    if (r.status === 'Selesai') g.selesai += 1;
-    if (r.status === 'Ditutup') g.ditutup += 1;
+    if (r.tindakan_tidak_diperlukan) g.tidakPerlu += 1;
+    else {
+      if (r.status === 'Menunggu Maklumbalas') g.menunggu += 1;
+      if (r.status === 'Dalam Tindakan') g.tindakan += 1;
+      if (r.status === 'Selesai') g.selesai += 1;
+      if (r.status === 'Ditutup') g.ditutup += 1;
+    }
   }
   $('#analisisJumlah').textContent = String(ringkasan.jumlah);
   $('#analisisMenunggu').textContent = String(ringkasan.menunggu);
   $('#analisisTindakan').textContent = String(ringkasan.tindakan);
   $('#analisisSelesai').textContent = String(ringkasan.selesai + ringkasan.ditutup);
+  $('#analisisTiadaTindakan').textContent = String(ringkasan.tidakPerlu);
   const baris = [...kumpulan.values()].sort((a, b) => a.sekolah.localeCompare(b.sekolah, 'ms') || b.bulan.localeCompare(a.bulan));
   $('#jadualAnalisis').innerHTML = baris.map((r) => `
     <tr><td><strong>${esc(r.sekolah)}</strong></td><td>${esc(labelBulanAnalisis(r.bulan))}</td>
-      <td>${r.jumlah}</td><td>${r.menunggu}</td><td>${r.tindakan}</td><td>${r.selesai}</td><td>${r.ditutup}</td></tr>`).join('');
+      <td>${r.jumlah}</td><td>${r.menunggu}</td><td>${r.tindakan}</td><td>${r.selesai}</td><td>${r.ditutup}</td><td>${r.tidakPerlu}</td></tr>`).join('');
   $('#analisisJadualBalut').hidden = baris.length === 0;
   $('#analisisKosong').hidden = baris.length > 0;
 }
@@ -997,14 +1042,14 @@ function paparAnalisis() {
 async function muatAnalisis() {
   const butang = $('#btnMuatAnalisis');
   setSibuk(butang, true, 'Memuatkan…');
-  $('#jadualAnalisis').innerHTML = '<tr><td colspan="7" class="redup">Memuatkan analisis laporan…</td></tr>';
+  $('#jadualAnalisis').innerHTML = '<tr><td colspan="8" class="redup">Memuatkan analisis laporan…</td></tr>';
   $('#analisisJadualBalut').hidden = false;
   $('#analisisKosong').hidden = true;
   try {
     const saiz = 500;
     const semua = [];
     for (let dari = 0; ; dari += saiz) {
-      const { data, error } = await sb.from('rekod_lawatan').select('sekolah_id,tarikh,status')
+      const { data, error } = await sb.from('rekod_lawatan').select('sekolah_id,tarikh,status,tindakan_tidak_diperlukan')
         .order('tarikh', { ascending: false }).range(dari, dari + saiz - 1);
       if (error) throw error;
       semua.push(...(data || []));
@@ -1015,7 +1060,7 @@ async function muatAnalisis() {
     paparAnalisis();
     $('#analisisDikemasKini').textContent = `Data dikemas kini: ${formatCapMasa(new Date().toISOString())} · ${semua.length} rekod`;
   } catch (err) {
-    $('#jadualAnalisis').innerHTML = `<tr><td colspan="7">${esc(mesejRalat(err, 'Analisis tidak dapat dimuatkan.'))}</td></tr>`;
+    $('#jadualAnalisis').innerHTML = `<tr><td colspan="8">${esc(mesejRalat(err, 'Analisis tidak dapat dimuatkan.'))}</td></tr>`;
     toast(mesejRalat(err, 'Analisis tidak dapat dimuatkan.'), 'ralat');
   } finally {
     setSibuk(butang, false);
@@ -1188,7 +1233,7 @@ const LABEL_TINDAKAN = {
 };
 const LABEL_MEDAN = {
   sekolah_id: 'sekolah', tarikh: 'tarikh', masa: 'masa', nama_pegawai: 'nama pegawai', jawatan: 'jawatan',
-  dapatan: 'dapatan', maklumbalas: 'maklumbalas', status: 'status', nama: 'nama', kod: 'kod', emel: 'emel', aktif: 'status aktif',
+  dapatan: 'dapatan', maklumbalas: 'maklumbalas', status: 'status', tindakan_tidak_diperlukan: 'tidak perlu maklumbalas', nama: 'nama', kod: 'kod', emel: 'emel', aktif: 'status aktif',
 };
 const MEDAN_ABAI = new Set(['dikemaskini_pada', 'maklumbalas_oleh', 'maklumbalas_pada']);
 
@@ -1262,6 +1307,7 @@ function pasangPeristiwa() {
   // Borang kiri
   $('#borangRekod').addEventListener('submit', simpanRekod);
   $('#borangRekod').addEventListener('input', () => { if (borang) borang.ubah = true; });
+  $('#pilihanMaklumbalas').addEventListener('change', paparBahagianB);
   $('#failDapatan').addEventListener('change', (e) => tambahGambar(e.target, 'dapatan'));
   $('#failMaklumbalas').addEventListener('change', (e) => tambahGambar(e.target, 'maklumbalas'));
   $('#galeriDapatan').addEventListener('click', klikGaleriBorang);

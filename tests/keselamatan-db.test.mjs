@@ -352,6 +352,24 @@ test('aliran pengesahan PPD: hanya pentadbir menutup tiket; rekod ditutup dikunc
   });
 });
 
+test('Tidak Perlu Maklumbalas: hanya PPD menetapkan; sekolah tidak boleh menghantar maklumbalas atau gambar', async () => {
+  const gambar = (tx) => tx.query(
+    `insert into public.lampiran (rekod_id, jenis, laluan) values ($1::uuid, 'maklumbalas', $1::text || '/maklumbalas/' || $2::text || '.jpg')`, [rekodA, randomUUID()]);
+  const cubaTetap = await sebagai('skA', (tx) => tx.query('update public.rekod_lawatan set tindakan_tidak_diperlukan = true where id = $1', [rekodA]));
+  assert.equal(cubaTetap.affectedRows, 0, 'sekolah tidak boleh membuat pilihan');
+  const tetap = (nilai) => sebagai('admin', (tx) => tx.query('update public.rekod_lawatan set tindakan_tidak_diperlukan = $2 where id = $1', [rekodA, nilai]), { kekal: true });
+  await tetap(true);
+  try {
+    await gagal(sebagai('skA', (tx) => tx.query(`select public.hantar_maklumbalas($1, 'cuba', 'Selesai')`, [rekodA])), /tidak memerlukan maklumbalas/);
+    await gagal(sebagai('skA', gambar), /row-level security/);
+    const batal = await sebagai('skA', (tx) => tx.query('update public.rekod_lawatan set tindakan_tidak_diperlukan = false where id = $1', [rekodA]));
+    assert.equal(batal.affectedRows, 0);
+  } finally {
+    await tetap(false);
+  }
+  await sebagai('skA', (tx) => tx.query(`select public.hantar_maklumbalas($1, 'Boleh semula', 'Selesai')`, [rekodA]));
+});
+
 test('had 10 gambar bagi setiap bahagian', async () => {
   await sebagai('admin', async (tx) => {
     for (let i = 0; i < 9; i++) {

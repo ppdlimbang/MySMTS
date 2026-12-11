@@ -23,12 +23,12 @@
         {
           id: 'r1', sekolah_id: 's1', tarikh: '2026-11-20', masa: '09:30:00', nama_pegawai: 'En. Ali <b>bin</b> Abu',
           jawatan: 'SISC+', dapatan: 'Dapatan <script>alert(1)</script>', maklumbalas: null,
-          status: 'Menunggu Maklumbalas', dicipta_pada: '2026-11-20T01:00:00Z', dikemaskini_pada: '2026-11-20T01:00:00Z', maklumbalas_pada: null,
+          status: 'Menunggu Maklumbalas', tindakan_tidak_diperlukan: false, dicipta_pada: '2026-11-20T01:00:00Z', dikemaskini_pada: '2026-11-20T01:00:00Z', maklumbalas_pada: null,
         },
         {
           id: 'r2', sekolah_id: 's2', tarikh: '2026-11-18', masa: '08:15:00', nama_pegawai: 'Pn. Siti Aminah',
           jawatan: 'SISC+ (Bahasa)', dapatan: 'Pusat sumber perlu diselenggara.', maklumbalas: 'Permohonan telah dihantar kepada PIBG.',
-          status: 'Selesai', dicipta_pada: '2026-11-18T00:15:00Z', dikemaskini_pada: '2026-11-19T00:00:00Z', maklumbalas_pada: '2026-11-19T00:00:00Z',
+          status: 'Selesai', tindakan_tidak_diperlukan: false, dicipta_pada: '2026-11-18T00:15:00Z', dikemaskini_pada: '2026-11-19T00:00:00Z', maklumbalas_pada: '2026-11-19T00:00:00Z',
         },
       ],
       lampiran: [
@@ -171,6 +171,7 @@
         const r = P.db.rekod_lawatan.find((x) => x.id === arg.p_rekod_id);
         if (!r) return { data: null, error: { code: 'P0001', message: 'Rekod tidak dijumpai.' } };
         if (r.status === 'Ditutup') return { data: null, error: { code: 'P0001', message: 'Rekod ini telah disahkan dan ditutup oleh PPD.' } };
+        if (r.tindakan_tidak_diperlukan) return { data: null, error: { code: 'P0001', message: 'PPD menetapkan bahawa rekod ini tidak memerlukan maklumbalas atau tindakan sekolah.' } };
         r.maklumbalas = arg.p_maklumbalas;
         r.status = arg.p_status;
         r.maklumbalas_pada = new Date().toISOString();

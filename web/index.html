@@ -71,7 +71,7 @@
 
       <!-- ================= REKOD LAWATAN ================= -->
       <section id="paparan-rekod" data-paparan-panel="rekod">
-        <div id="statistikUtama" class="statistik statistik-4" aria-label="Ringkasan">
+        <div id="statistikUtama" class="statistik statistik-5" aria-label="Ringkasan">
           <button type="button" class="stat stat-jumlah" data-status="SEMUA" aria-pressed="true">
             <span class="stat-label">Jumlah Lawatan Direkod</span>
             <span class="stat-nilai" id="statJumlah">–</span>
@@ -91,6 +91,11 @@
             <span class="stat-label">Ditutup / Disahkan PPD</span>
             <span class="stat-nilai" id="statDitutup">–</span>
             <span class="stat-nota">Tindakan disahkan oleh PPD</span>
+          </button>
+          <button type="button" class="stat stat-tiada-tindakan" data-status="TIDAK_PERLU_TINDAKAN" aria-pressed="false">
+            <span class="stat-label">Tidak perlu maklumbalas</span>
+            <span class="stat-nilai" id="statTiadaTindakan">–</span>
+            <span class="stat-nota">Ditetapkan oleh pegawai PPD</span>
           </button>
         </div>
 
@@ -171,6 +176,17 @@
                     <span>Dapatan &amp; Teguran Lawatan <span class="wajib">*</span></span>
                     <textarea class="input" id="fDapatan" rows="4" required maxlength="10000" placeholder="Nyatakan hasil pemantauan, isu yang ditemui, atau perkara yang perlu ditambah baik oleh pihak sekolah…"></textarea>
                   </label>
+                  <fieldset class="pilihan-maklumbalas" id="pilihanMaklumbalas">
+                    <legend>Maklumbalas Sekolah <span class="wajib">*</span></legend>
+                    <label class="pilihan-kotak">
+                      <input type="radio" name="perluMaklumbalas" id="maklumbalasPerlu" value="perlu" checked>
+                      <span><strong>Perlu Maklumbalas</strong><small class="nota">Sekolah diminta mengisi maklumbalas dan tindakan (Bahagian B).</small></span>
+                    </label>
+                    <label class="pilihan-kotak pilihan-tidak-perlu">
+                      <input type="radio" name="perluMaklumbalas" id="maklumbalasTidakPerlu" value="tidak">
+                      <span><strong>Tidak Perlu Maklumbalas</strong><small class="nota">Sekolah tidak perlu mengisi maklumbalas atau menghantar bukti tindakan.</small></span>
+                    </label>
+                  </fieldset>
                   <div class="medan">
                     <span class="label">Lampiran Gambar Dapatan</span>
                     <div class="galeri" id="galeriDapatan"></div>
@@ -242,6 +258,7 @@
                   <option value="Dalam Tindakan">Dalam Tindakan</option>
                   <option value="Selesai">Menunggu Pengesahan PPD</option>
                   <option value="Ditutup">Ditutup / Disahkan PPD</option>
+                  <option value="TIDAK_PERLU_TINDAKAN">Tidak Perlu Maklumbalas</option>
                 </select>
               </label>
             </div>
@@ -322,16 +339,17 @@
           </label>
         </div>
 
-        <div id="analisisRingkasan" class="statistik statistik-4" aria-label="Ringkasan analisis">
+        <div id="analisisRingkasan" class="statistik statistik-5" aria-label="Ringkasan analisis">
           <article class="stat analisis-stat"><span class="stat-label">Jumlah lawatan</span><strong class="stat-nilai" id="analisisJumlah">0</strong></article>
           <article class="stat analisis-stat"><span class="stat-label">Menunggu maklumbalas</span><strong class="stat-nilai" id="analisisMenunggu">0</strong></article>
           <article class="stat analisis-stat"><span class="stat-label">Dalam tindakan</span><strong class="stat-nilai" id="analisisTindakan">0</strong></article>
           <article class="stat analisis-stat"><span class="stat-label">Selesai / ditutup</span><strong class="stat-nilai" id="analisisSelesai">0</strong></article>
+          <article class="stat analisis-stat"><span class="stat-label">Tidak perlu maklumbalas</span><strong class="stat-nilai" id="analisisTiadaTindakan">0</strong></article>
         </div>
 
         <div id="analisisJadualBalut" class="kad jadual-balut">
           <table class="jadual jadual-analisis">
-            <thead><tr><th>Sekolah</th><th>Bulan</th><th>Jumlah lawatan</th><th>Menunggu maklumbalas</th><th>Dalam tindakan</th><th>Menunggu pengesahan PPD</th><th>Ditutup</th></tr></thead>
+            <thead><tr><th>Sekolah</th><th>Bulan</th><th>Jumlah lawatan</th><th>Menunggu maklumbalas</th><th>Dalam tindakan</th><th>Menunggu pengesahan PPD</th><th>Ditutup</th><th>Tidak perlu maklumbalas</th></tr></thead>
             <tbody id="jadualAnalisis"></tbody>
           </table>
         </div>

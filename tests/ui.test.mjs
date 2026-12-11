@@ -329,6 +329,72 @@ test('admin: log masuk kekal di laman utama; cipta, kemaskini, padam, cetak lapo
   assert.deepEqual(page.ralat, []);
 });
 
+test('pegawai memilih Perlu / Tidak Perlu Maklumbalas; Bahagian B mengikut pilihan', async (t) => {
+  const page = await halamanBaru(t);
+  if (!page) return;
+  await masukAdmin(page);
+  assert.equal(await page.isChecked('#maklumbalasPerlu'), true, 'lalai: perlu maklumbalas');
+  assert.equal(await page.isVisible('#bahagianB'), true);
+
+  // Rekod baharu: teks Bahagian B yang telah ditaip tidak disimpan apabila Bahagian B disembunyikan.
+  await page.selectOption('#fSekolah', 's1');
+  await page.fill('#fPegawai', 'Pn. Rohana');
+  await page.fill('#fJawatan', 'SIPartners+');
+  await page.fill('#fDapatan', 'Lawatan ihsan.');
+  await page.fill('#fMaklumbalas', 'teks tersembunyi');
+  await page.check('#maklumbalasTidakPerlu');
+  assert.equal(await page.isChecked('#maklumbalasPerlu'), false, 'satu pilihan sahaja');
+  assert.equal(await page.isVisible('#bahagianB'), false);
+  await page.click('#btnSimpanRekod');
+  await page.waitForFunction(() => document.querySelector('#statTiadaTindakan').textContent === '1');
+  const cipta = (await panggilan(page)).find((x) => x.jadual === 'rekod_lawatan' && x.op === 'insert').nilai;
+  assert.equal(cipta.tindakan_tidak_diperlukan, true);
+  assert.equal(cipta.maklumbalas, null);
+  assert.equal(cipta.status, 'Menunggu Maklumbalas');
+  assert.equal(await page.isVisible('#bahagianB'), true, 'borang kembali kepada pilihan lalai');
+  assert.match(await page.textContent(`${kad('Pn. Rohana')} .lencana`), /Tidak Perlu Maklumbalas/);
+
+  // Maklumbalas sedia ada dikekalkan, dan pilihan boleh ditukar semula.
+  const edit = `${kad('Pn. Siti Aminah')} .rekod-kaki [data-tindakan="edit"]`;
+  for (const [pilihan, nilai] of [['#maklumbalasTidakPerlu', true], ['#maklumbalasPerlu', false]]) {
+    await page.click(edit);
+    await page.waitForSelector('#btnBatalEdit:not([hidden])');
+    assert.equal(await page.isChecked(pilihan), false);
+    await page.check(pilihan);
+    await page.click('#btnSimpanRekod');
+    await page.waitForSelector('#btnBatalEdit', { state: 'hidden' });
+    const akhir = (await panggilan(page)).filter((x) => x.jadual === 'rekod_lawatan' && x.op === 'update').at(-1).nilai;
+    assert.equal(akhir.tindakan_tidak_diperlukan, nilai);
+    assert.equal(akhir.maklumbalas, 'Permohonan telah dihantar kepada PIBG.');
+    assert.equal(akhir.status, 'Selesai');
+  }
+  assert.deepEqual(page.ralat, []);
+});
+
+test('sekolah tidak melihat pilihan maklumbalas dan tidak boleh mengisi rekod Tidak Perlu Maklumbalas', async (t) => {
+  const page = await halamanBaru(t);
+  if (!page) return;
+  await page.goto(`${ASAL}/index.html`);
+  await page.evaluate(() => sessionStorage.setItem('palsu-keadaan', JSON.stringify({
+    sesi: { access_token: 'palsu', user: { id: 'u-s1', email: 'yba0001@moe.edu.my' } },
+    profil: { id: 'u-s1', emel: 'yba0001@moe.edu.my', peranan: 'sekolah', admin_perlu_kata_laluan: false, nama: null, sekolah: { id: 's1', nama: 'SK Limbang', kod: 'YBA0001' } },
+  })));
+  await page.reload();
+  const isi = `${kad('SK Limbang')} .rekod-kaki [data-tindakan="edit"]`;
+  await page.click(isi);
+  assert.equal(await page.isVisible('#bahagianB'), true);
+  assert.equal(await page.isVisible('#pilihanMaklumbalas'), false);
+  // PPD menukar pilihan semasa borang sekolah masih terbuka.
+  await page.evaluate(() => { window.__PALSU.db.rekod_lawatan[0].tindakan_tidak_diperlukan = true; });
+  await page.fill('#fMaklumbalas', 'Cuba hantar');
+  await page.click('#btnSimpanRekod');
+  await page.waitForFunction(() => /tidak perlu maklumbalas sekolah/.test(document.querySelector('.toast-amaran')?.textContent || ''));
+  await page.waitForFunction(() => /Tidak Perlu Maklumbalas/.test(document.querySelector('#senaraiRekod').textContent));
+  assert.equal(await page.locator(isi).count(), 0);
+  assert.equal(await page.isDisabled('#fMaklumbalas'), true);
+  assert.deepEqual(page.ralat, []);
+});
+
 test('emel admin atau sekolah tidak aktif ditolak di tab sekolah', async (t) => {
   const page = await halamanBaru(t);
   if (!page) return;

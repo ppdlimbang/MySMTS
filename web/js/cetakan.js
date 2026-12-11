@@ -106,6 +106,7 @@ export function isiCetakan(bekas, rekod, { namaSekolah, kodSekolah, urlGambar })
   const gambarA = gambar('dapatan');
   const gambarB = gambar('maklumbalas');
   const status = String(rekod.status || '');
+  const tidakPerluTindakan = Boolean(rekod.tindakan_tidak_diperlukan);
   const organisasi = KONFIG.namaOrganisasi;
 
   bekas.innerHTML = `
@@ -144,11 +145,13 @@ export function isiCetakan(bekas, rekod, { namaSekolah, kodSekolah, urlGambar })
         <div class="cl-bahagian-kepala">
           <span class="cl-lencana">BAHAGIAN B</span>
           <h3>MAKLUMBALAS &amp; TINDAKAN PIHAK SEKOLAH</h3>
-          <span class="cl-status ${KELAS_STATUS[status] || ''}">${esc(labelStatus(status).toUpperCase())}</span>
+          <span class="cl-status ${tidakPerluTindakan ? 'tidak-perlu' : KELAS_STATUS[status] || ''}">${esc((tidakPerluTindakan ? 'Tidak Perlu Maklumbalas' : labelStatus(status)).toUpperCase())}</span>
           <span class="cl-nombor">02</span>
         </div>
         <div class="cl-bahagian-isi">
-          ${teks(rekod.maklumbalas, '[Belum ada maklumbalas daripada pihak sekolah]')}
+          ${tidakPerluTindakan
+            ? `<div class="cl-teks cl-tidak-perlu-teks">PPD menetapkan bahawa maklumbalas dan tindakan sekolah tidak diperlukan bagi lawatan ini.</div>${rekod.maklumbalas ? teks(rekod.maklumbalas, '') : ''}`
+            : teks(rekod.maklumbalas, '[Belum ada maklumbalas daripada pihak sekolah]')}
           <div class="cl-subtajuk">
             <span>Lampiran Gambar Tindakan</span>
             ${rekod.ditutup_pada ? `<span class="cl-tarikh-sah">Disahkan PPD: <strong>${esc(formatTarikhNombor(rekod.ditutup_pada))}</strong></span>` : ''}

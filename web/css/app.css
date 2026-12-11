@@ -270,6 +270,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   font-size: 13px; color: var(--emas-800); background: var(--emas-50);
   border: 1px dashed #fcd34d; border-radius: 8px; padding: 10px 12px;
 }
+.teks-tidak-perlu { color: #115e59; background: #f0fdfa; border-color: #99f6e4; }
 .rekod-kaki {
   display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--kelabu-100);
   background: #fcfdfe; align-items: center;
@@ -626,6 +627,8 @@ dialog.lightbox::backdrop { background: rgb(15 23 42 / 85%); }
 .cl-foto figcaption strong { color: var(--navy-900); font-size: 7pt; }
 .cl-b .cl-foto figcaption strong { color: var(--emas-800); }
 .cl-lajur-4 figcaption span, .cl-lajur-5 figcaption span { display: none; }
+.cl-status.tidak-perlu { color: #115e59; background: #ccfbf1; border-color: #5eead4; }
+.cl-tidak-perlu-teks { color: #115e59; background: #f0fdfa; border-color: #99f6e4; }
 .cl-tiada-gambar {
   display: flex; align-items: center; gap: 2mm; color: var(--kelabu-500); font-size: 8pt; font-style: italic;
   border: 0.3mm dashed var(--kelabu-300); border-radius: 1.6mm; padding: 1.6mm 2.5mm;
@@ -737,10 +740,42 @@ body {
 .analisis-stat { cursor: default; }
 .analisis-stat .stat-nilai { display: block; color: #302d65; }
 .jadual-balut { overflow-x: auto; }
-.jadual-analisis { min-width: 850px; }
+.jadual-analisis { min-width: 970px; }
+.statistik.statistik-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.stat-tiada-tindakan { border-left: 4px solid #0f766e; }
+.stat-tiada-tindakan .stat-nilai { color: #0f766e; }
+.lencana-tidak-perlu { background: #ccfbf1; color: #115e59; border-color: #5eead4; }
+.pilihan-maklumbalas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pilihan-maklumbalas legend { font-weight: 600; font-size: 14px; margin-bottom: 6px; padding: 0; }
+.pilihan-kotak {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px; cursor: pointer;
+  border: 1px solid var(--kelabu-300); border-radius: 10px; background: #fff;
+}
+.pilihan-kotak > span { display: grid; gap: 3px; min-width: 0; }
+.pilihan-kotak strong { font-size: 14px; }
+.pilihan-kotak .nota { font-weight: 400; }
+/* Butang radio (satu pilihan sahaja) dengan rupa kotak semak. */
+.pilihan-kotak input {
+  appearance: none; flex: none; display: grid; place-content: center; width: 20px; height: 20px; margin: 0;
+  border: 2px solid var(--kelabu-500); border-radius: 4px; background: #fff; cursor: pointer;
+}
+.pilihan-kotak input::before {
+  content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid #fff; border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg); visibility: hidden;
+}
+.pilihan-kotak input:checked { background: #302d65; border-color: #302d65; }
+.pilihan-kotak input:checked::before { visibility: visible; }
+.pilihan-kotak:has(input:checked) { border-color: #302d65; background: #f5f5ff; }
+.pilihan-tidak-perlu input:checked { background: #0f766e; border-color: #0f766e; }
+.pilihan-tidak-perlu:has(input:checked) { border-color: #0f766e; background: #f0fdfa; }
 
+@media (max-width: 900px) {
+  .statistik.statistik-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 640px) {
   .analisis-penapis { grid-template-columns: 1fr; }
+  .pilihan-maklumbalas { grid-template-columns: 1fr; }
+  .statistik.statistik-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 640px) {
