@@ -788,3 +788,17 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .stat, .btn { transition-duration: .01ms; }
 }
+
+/* Telefon sahaja: ringkasan padat (label di kiri, angka di kanan) supaya tidak memenuhi skrin. */
+@media (max-width: 640px) {
+  #statistikUtama { gap: 8px; margin-bottom: 16px; }
+  #statistikUtama .stat {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    min-height: 48px; padding: 7px 12px; border-radius: 12px;
+  }
+  #statistikUtama .stat-jumlah { grid-column: 1 / -1; }
+  #statistikUtama .stat-tiada-tindakan { border-left: 1px solid rgb(255 255 255 / 86%); }
+  #statistikUtama .stat-label { font-size: 11px; line-height: 1.3; letter-spacing: .01em; min-width: 0; }
+  #statistikUtama .stat-nilai { flex: none; margin: 0; font-size: 22px; line-height: 1; }
+  #statistikUtama .stat-nota { display: none; }
+}
