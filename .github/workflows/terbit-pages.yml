@@ -77,6 +77,12 @@ jobs:
             console.log("config.js dijana untuk " + url);
           '
 
+      # Tanda versi pada pautan CSS supaya pelayar (terutamanya telefon) tidak menggunakan salinan lama.
+      - name: Tanda versi fail gaya
+        run: |
+          sed -i "s|css/app\.css\"|css/app.css?v=${GITHUB_SHA::8}\"|" web/index.html web/404.html
+          grep -q "css/app.css?v=" web/index.html
+
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
