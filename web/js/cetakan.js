@@ -39,7 +39,7 @@ function lajurGaleri(n) {
 }
 
 const MM = 96 / 25.4; // piksel bagi 1 mm (CSS)
-const TINGGI_HALAMAN_MM = 265; // sama dengan .cl-halaman (ruang boleh cetak A4 selepas margin, dengan lebihan)
+const TINGGI_HALAMAN_MM = 250; // sama dengan .cl-halaman: muat kawasan boleh cetak A4 di iPhone (~260 mm)
 const SKALA_FOTO_MIN = 0.4;
 const SKALA_FOTO_MAKS = 1.5;
 const SKALA_TEKS_MIN = 0.74;

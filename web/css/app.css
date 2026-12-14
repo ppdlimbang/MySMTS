@@ -481,14 +481,14 @@ dialog.lightbox::backdrop { background: rgb(15 23 42 / 85%); }
 
 /* Mod ukur: dipapar di luar skrin pada lebar A4 supaya cetakan.js boleh mengukur ketinggian semula jadi. */
 #cetakan.cl-ukur {
-  display: block; position: fixed; left: -10000px; top: 0; width: 185mm; visibility: hidden; /* lebar boleh cetak terkecil yang dijangka */
+  display: block; position: fixed; left: -10000px; top: 0; width: 178mm; visibility: hidden; /* lebar boleh cetak iPhone/iPad (A4 tolak margin ~15 mm) */
 }
 #cetakan.cl-ukur .cl-halaman { height: auto; overflow: visible; }
 
 @media print {
-  /* Margin halaman sendiri (bukan 0): Safari iPhone/iPad menambah margin sendiri dan mengabaikan margin 0,
-     jadi kandungan dihadkan kepada 265 mm (kurang daripada ruang boleh cetak A4) supaya tidak melimpah. */
-  @page { size: A4 portrait; margin: 12mm 10mm; }
+  /* Safari iPhone/iPad menggunakan margin sendiri (~15 mm sisi, serta ruang kepala/kaki iOS), jadi kawasan
+     boleh cetak A4 hanya ~180 × 260 mm. Laporan dihadkan kepada 250 mm tinggi supaya sentiasa satu halaman. */
+  @page { size: A4 portrait; margin: 15mm; }
   html, body { background: #fff !important; display: block; margin: 0; padding: 0; color: var(--kelabu-900); }
   body::before, body::after { display: none !important; }
   body > *:not(#cetakan) { display: none !important; }
@@ -500,7 +500,7 @@ dialog.lightbox::backdrop { background: rgb(15 23 42 / 85%); }
 /* Satu helaian A4 sahaja: ketinggian tetap, kandungan berlebihan dipotong (cetakan.js menyesuaikan saiz
    gambar dan teks terlebih dahulu supaya semuanya muat). Kaki sentiasa di bawah halaman. */
 .cl-halaman {
-  position: relative; height: 265mm; overflow: hidden; break-inside: avoid; page-break-inside: avoid;
+  position: relative; height: 250mm; overflow: hidden; break-inside: avoid; page-break-inside: avoid;
   padding: 0 0 8mm; background: #fff;
   display: flex; flex-direction: column; gap: 3.2mm;
   font-family: var(--fon); color: var(--kelabu-900); font-size: calc(9.5pt * var(--skala-teks, 1)); line-height: 1.4;
