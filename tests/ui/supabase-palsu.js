@@ -92,6 +92,12 @@
       if (this.op === 'select') {
         if (this.opsyen.head) return { data: null, count: padan.length, error: null };
         let d = padan.map((r) => lanjut(this.jadual, r));
+        // Tiruan public.rekod_paparan(): kandungan hanya untuk pentadbir dan sekolah berkenaan.
+        if (this.topeng) {
+          const admin = P.profil?.peranan === 'admin';
+          const sekolah = P.profil?.peranan === 'sekolah' ? P.profil.sekolah?.id : null;
+          d = d.map((r) => (admin || r.sekolah_id === sekolah ? r : { ...r, dapatan: null, maklumbalas: null, lampiran: [] }));
+        }
         if (this.julat) d = d.slice(this.julat[0], this.julat[1] + 1);
         return { data: this.satu ? (d[0] ?? null) : d, count: padan.length, error: null, status: 200 };
       }
@@ -163,7 +169,16 @@
       },
     },
     from: (jadual) => new Pembina(jadual),
-    async rpc(nama, arg) {
+    rpc(nama, arg, opsyen) {
+      if (nama === 'rekod_paparan') {
+        const p = new Pembina('rekod_lawatan');
+        p.topeng = true;
+        if (opsyen) p.opsyen = opsyen;
+        return p;
+      }
+      return this.rpcLain(nama, arg);
+    },
+    async rpcLain(nama, arg) {
       catat({ jenis: 'rpc', nama, arg });
       if (nama === 'profil_saya') return { data: P.profil, error: null };
       if (nama === 'sekolah_awam') return { data: P.db.sekolah.map(({ id, nama: n, kod }) => ({ id, nama: n, kod })), error: null };

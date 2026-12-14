@@ -126,16 +126,23 @@ test('migrasi memuatkan 17 sekolah dan menormalkan data', async () => {
   assert.equal(rek.rows[0].status, 'Menunggu Maklumbalas');
 });
 
-test('orang awam (anon) boleh membaca rekod sahaja; emel sekolah dan data dalaman kekal tertutup', async () => {
-  // Rekod & lampiran awam (lajur awam sahaja).
+test('orang awam (anon) melihat senarai rekod tanpa kandungan sulit; emel sekolah dan data dalaman kekal tertutup', async () => {
+  // Senarai rekod melalui rekod_paparan(): maklumat asas sahaja, kandungan sulit dikosongkan.
   const r = await sebagai('anon', (tx) => tx.query(
-    'select id, sekolah_id, tarikh, masa, nama_pegawai, jawatan, dapatan, maklumbalas, status, dicipta_pada, dikemaskini_pada, maklumbalas_pada from public.rekod_lawatan order by tarikh'));
+    'select id, sekolah_id, tarikh, nama_pegawai, jawatan, status, dapatan, maklumbalas, dicipta_oleh from public.rekod_paparan() order by tarikh'));
   assert.deepEqual(r.rows.map((x) => x.id), [rekodA, rekodB]);
-  const l = await sebagai('anon', (tx) => tx.query('select id, rekod_id, jenis, laluan, dicipta_pada from public.lampiran'));
-  assert.equal(l.rows.length, 1);
-  await gagal(sebagai('anon', (tx) => tx.query('select dicipta_oleh from public.rekod_lawatan')), /permission denied/);
-  await gagal(sebagai('anon', (tx) => tx.query('select * from public.rekod_lawatan')), /permission denied/);
-  await gagal(sebagai('anon', (tx) => tx.query('select dimuat_naik_oleh from public.lampiran')), /permission denied/);
+  assert.equal(r.rows[0].nama_pegawai, 'En. Ali');
+  assert.ok(r.rows.every((x) => x.dapatan === null && x.maklumbalas === null && x.dicipta_oleh === null), 'kandungan sulit disembunyikan');
+  // Carian pada kandungan sulit tidak membocorkan apa-apa.
+  const cari = await sebagai('anon', (tx) => tx.query(`select id from public.rekod_paparan() where dapatan ilike '%Dapatan%'`));
+  assert.equal(cari.rows.length, 0);
+  // Tiada bacaan terus pada jadual rekod atau lampiran.
+  for (const sql of [
+    'select id from public.rekod_lawatan', 'select dapatan from public.rekod_lawatan', 'select ditutup_pada from public.rekod_lawatan',
+    'select * from public.rekod_lawatan', 'select id, laluan from public.lampiran', 'select dimuat_naik_oleh from public.lampiran',
+  ]) {
+    await gagal(sebagai('anon', (tx) => tx.query(sql)), /permission denied/);
+  }
 
   // Emel sekolah, pentadbir dan log audit tidak boleh dibaca.
   for (const jadual of ['pentadbir', 'sekolah', 'log_audit']) {
@@ -197,7 +204,12 @@ test('pengguna tidak berdaftar hanya melihat data awam dan tidak boleh menulis',
     assert.equal(r.rows.length, 0, jadual);
   }
   const r = await sebagai('orangLuar', (tx) => tx.query('select id from public.rekod_lawatan'));
-  assert.equal(r.rows.length, 2, 'rekod adalah awam');
+  assert.equal(r.rows.length, 0, 'tiada bacaan terus pada jadual rekod');
+  const senarai = await sebagai('orangLuar', (tx) => tx.query('select id, dapatan, maklumbalas from public.rekod_paparan()'));
+  assert.equal(senarai.rows.length, 2, 'senarai rekod adalah awam');
+  assert.ok(senarai.rows.every((x) => x.dapatan === null && x.maklumbalas === null), 'kandungan sulit disembunyikan');
+  const l = await sebagai('orangLuar', (tx) => tx.query('select id from public.lampiran'));
+  assert.equal(l.rows.length, 0, 'gambar tidak boleh dibaca');
   const u = await sebagai('orangLuar', (tx) => tx.query(`update public.rekod_lawatan set dapatan = 'x' where id = $1`, [rekodA]));
   assert.equal(u.affectedRows, 0);
   const d = await sebagai('orangLuar', (tx) => tx.query('delete from public.lampiran'));
@@ -233,9 +245,16 @@ test('fungsi carian akaun hanya untuk service_role', async () => {
   assert.deepEqual(r.rows, [{ id: ID.skA, disediakan: true }]);
 });
 
-test('sekolah melihat semua rekod (awam) tetapi hanya maklumat sekolahnya sendiri', async () => {
+test('sekolah melihat senarai semua rekod tetapi kandungan rekod sekolahnya sendiri sahaja', async () => {
   const rekod = await sebagai('skA', (tx) => tx.query('select id from public.rekod_lawatan order by tarikh'));
-  assert.deepEqual(rekod.rows.map((r) => r.id), [rekodA, rekodB]);
+  assert.deepEqual(rekod.rows.map((r) => r.id), [rekodA], 'jadual: rekod sendiri sahaja');
+  const senarai = await sebagai('skA', (tx) => tx.query('select id, dapatan, dicipta_oleh from public.rekod_paparan() order by tarikh'));
+  assert.deepEqual(senarai.rows.map((r) => [r.id, r.dapatan, r.dicipta_oleh]), [[rekodA, 'Dapatan A', null], [rekodB, null, null]]);
+  const lampiranB = await sebagai('skB', (tx) => tx.query('select id from public.lampiran where rekod_id = $1', [rekodA]));
+  assert.equal(lampiranB.rows.length, 0, 'sekolah lain tidak boleh membaca gambar');
+  const admin = await sebagai('admin', (tx) => tx.query('select dapatan, dicipta_oleh from public.rekod_paparan() order by tarikh'));
+  assert.deepEqual(admin.rows.map((r) => r.dapatan), ['Dapatan A', 'Dapatan B'], 'pentadbir melihat semua kandungan');
+  assert.equal(admin.rows[0].dicipta_oleh, ID.admin);
   const sek = await sebagai('skA', (tx) => tx.query('select id from public.sekolah'));
   assert.deepEqual(sek.rows.map((r) => r.id), [sekolahA]);
   const pen = await sebagai('skA', (tx) => tx.query('select * from public.pentadbir'));
@@ -335,8 +354,9 @@ test('aliran pengesahan PPD: hanya pentadbir menutup tiket; rekod ditutup dikunc
     await tx.exec('reset role');
     await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ role: 'anon' })]);
     await tx.exec('set local role anon');
-    r = await tx.query('select ditutup_pada from public.rekod_lawatan where id = $1', [rekodA]);
+    r = await tx.query('select ditutup_pada, ditutup_oleh from public.rekod_paparan() where id = $1', [rekodA]);
     assert.ok(r.rows[0].ditutup_pada);
+    assert.equal(r.rows[0].ditutup_oleh, null);
     await tx.exec('savepoint s2');
     await assert.rejects(tx.query('select ditutup_oleh from public.rekod_lawatan'), /permission denied/);
     await tx.exec('rollback to savepoint s2');
@@ -400,7 +420,9 @@ test('storan: polisi baca, muat naik dan padam objek mengikut peranan', async ()
   await gagal(sebagai('skA', (tx) => tx.query(`insert into storage.objects (bucket_id, name, owner_id) values ('lampiran', $1, $2)`, [`../${rekodA}/maklumbalas/x.jpg`, ID.skA])), /row-level security/);
   await gagal(sebagai('admin', (tx) => tx.query(`insert into storage.objects (bucket_id, name, owner_id) values ('lampiran', $1, $2)`, [`${randomUUID()}/dapatan/${randomUUID()}.jpg`, ID.admin])), /row-level security/);
   const awam = await sebagai('anon', (tx) => tx.query(`select name from storage.objects where bucket_id = 'lampiran'`));
-  assert.deepEqual(awam.rows.map((x) => x.name), [objAdmin], 'gambar boleh dibaca umum (URL bertandatangan)');
+  assert.deepEqual(awam.rows, [], 'orang awam tidak boleh membaca gambar (tiada URL bertandatangan)');
+  const lain = await sebagai('skB', (tx) => tx.query(`select name from storage.objects where bucket_id = 'lampiran'`));
+  assert.deepEqual(lain.rows, [], 'sekolah lain tidak boleh membaca gambar');
   const b = await sebagai('skB', (tx) => tx.query('delete from storage.objects where name = $1', [objAdmin]));
   assert.equal(b.affectedRows, 0, 'sekolah lain tidak boleh memadam gambar');
   const anonPadam = await sebagai('anon', (tx) => tx.query('delete from storage.objects where name = $1', [objAdmin]));

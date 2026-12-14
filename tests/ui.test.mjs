@@ -110,6 +110,12 @@ test('sekolah: log masuk dengan emel sahaja, kekal di laman utama dan isi maklum
   assert.match(await page.textContent('#kunciTajuk'), /SK Limbang/);
   assert.equal(await page.locator(`${kad('SK Kubong')} [data-tindakan="edit"]`).count(), 0, 'tiada butang edit pada rekod sekolah lain');
   assert.equal(await page.locator('#senaraiRekod [data-tindakan="padam"]').count(), 0);
+  // Rekod sekolah lain: kandungan sulit; rekod sendiri: dapatan & gambar dipaparkan.
+  assert.equal(await page.locator(`${kad('SK Kubong')} .sulit`).count(), 2);
+  assert.equal(await page.locator(`${kad('SK Kubong')} [data-tindakan="cetak"]`).count(), 0);
+  assert.ok(!(await page.textContent('#senaraiRekod')).includes('Pusat sumber'), 'dapatan sekolah lain tidak dipaparkan');
+  assert.equal(await page.locator(`${kad('SK Limbang')} .sulit`).count(), 0);
+  assert.equal(await page.locator(`${kad('SK Limbang')} .gambar-kecil img`).count(), 1);
 
   // Pilihan rekod dalam borang: hanya rekod sekolah sendiri
   await page.waitForFunction(() => /1 rekod lawatan menunggu maklumbalas/.test(document.querySelector('#kunciTeks').textContent));
@@ -194,6 +200,10 @@ test('admin: log masuk kekal di laman utama; cipta, kemaskini, padam, cetak lapo
   assert.equal(page.url(), `${ASAL}/`, 'alamat bersih tanpa index.html');
   assert.equal(await page.textContent('#penggunaPeranan'), 'Admin PPD');
   assert.equal(await page.isVisible('#navTab'), true);
+  const htmlAdmin = await page.innerHTML('#senaraiRekod');
+  assert.ok(htmlAdmin.includes('&lt;script&gt;'), 'admin melihat dapatan; teks di-escape');
+  assert.ok(htmlAdmin.includes('Permohonan telah dihantar'), 'admin melihat maklumbalas semua sekolah');
+  assert.equal(await page.locator('#senaraiRekod .sulit').count(), 0);
   assert.equal(await page.isVisible('#dialogBorang'), false, 'borang tidak mengganggu senarai rekod');
   await page.click('#btnRekodBaru');
   await page.waitForSelector('#dialogBorang[open]');
@@ -473,10 +483,15 @@ test('laman awam: semua rekod dipapar tanpa log masuk, borang dikunci', async (t
   assert.equal(await page.textContent('#statDitutup'), '0');
   const html = await page.innerHTML('#senaraiRekod');
   assert.ok(html.includes('SK Limbang') && html.includes('YBA0001'), 'nama & kod sekolah daripada sekolah_awam');
-  assert.ok(html.includes('&lt;script&gt;'), 'teks dapatan di-escape');
   assert.ok(!html.includes('<b>bin</b>'), 'nama pegawai di-escape');
   assert.ok(!html.includes('@moe.edu.my'), 'emel sekolah tidak dipaparkan');
-  assert.equal(await page.locator('#senaraiRekod .gambar-kecil img').count(), 1);
+  // Kandungan sulit: dapatan, maklumbalas dan gambar tidak dipaparkan kepada orang awam.
+  assert.ok(!html.includes('alert(1)') && !html.includes('Pusat sumber'), 'dapatan sulit tidak dipaparkan');
+  assert.ok(!html.includes('Permohonan telah dihantar'), 'maklumbalas sulit tidak dipaparkan');
+  assert.equal(await page.locator('#senaraiRekod .sulit').count(), 3, 'dua dapatan dan satu maklumbalas dikaburkan');
+  assert.equal(await page.locator('#senaraiRekod .gambar-kecil').count(), 0, 'gambar tidak dipaparkan');
+  assert.equal(await page.locator('#senaraiRekod [data-tindakan="cetak"]').count(), 0, 'tiada cetakan laporan sulit');
+  assert.ok(!(await panggilan(page)).some((x) => x.jenis === 'db' && x.jadual === 'lampiran'), 'jadual lampiran tidak dibaca');
   assert.equal(await page.locator('#senaraiRekod [data-tindakan="edit"], #senaraiRekod [data-tindakan="padam"]').count(), 0);
 
   assert.equal(await page.isVisible('#btnBukaLogMasuk'), true);
@@ -486,17 +501,6 @@ test('laman awam: semua rekod dipapar tanpa log masuk, borang dikunci', async (t
   assert.equal(await page.isDisabled('#btnSimpanRekod'), true);
   assert.match(await page.textContent('#kunciTajuk'), /Log masuk untuk mengisi/);
   assert.match(await page.textContent('#jamMasa'), /\d/);
-
-  await page.click('#senaraiRekod .gambar-kecil');
-  await page.waitForSelector('#dialogGambar[open]');
-  assert.match(await page.textContent('#kapsyenGambar'), /Gambar dapatan #1 — SK Limbang/);
-  await page.click('#dialogGambar [data-tutup]');
-
-  await page.evaluate(() => { window.print = () => { window.__dicetak = true; }; });
-  await page.click(`${kad('SK Limbang')} [data-tindakan="cetak"]`);
-  await page.waitForFunction(() => window.__dicetak === true);
-  assert.equal(await page.locator('#cetakan .cl-a .cl-foto').count(), 1, 'gambar dapatan dicetak dalam laporan');
-  assert.match(await page.textContent('#cetakan .cl-foto figcaption'), /FOTO 01\s*Bukti Dapatan Lawatan/);
   assert.equal(await page.$('#btnEksport'), null);
 
   await page.click('.stat-pengesahan');

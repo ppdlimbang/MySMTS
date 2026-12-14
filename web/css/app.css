@@ -280,6 +280,23 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   border: 1px dashed #fcd34d; border-radius: 8px; padding: 10px 12px;
 }
 .teks-tidak-perlu { color: #115e59; background: #f0fdfa; border-color: #99f6e4; }
+/* Kandungan sulit: teks hiasan dikaburkan (kandungan sebenar tidak dihantar ke pelayar). */
+.sulit {
+  position: relative; overflow: hidden; border-radius: 8px;
+  background: var(--kelabu-50); border: 1px solid var(--kelabu-200);
+}
+.blok-teks.b .sulit { background: var(--emas-50); border-color: var(--emas-100); }
+.sulit-kabur {
+  padding: 10px 12px; font-size: 14px; color: var(--kelabu-700);
+  filter: blur(5px); user-select: none; pointer-events: none;
+}
+.sulit-nota {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px;
+  margin: 0; padding: 0 10px; text-align: center; font-size: 12px; font-weight: 700; color: var(--kelabu-700);
+}
+.sulit-nota svg { width: 14px; height: 14px; flex: none; }
+.sulit-nota span { background: rgb(255 255 255 / 85%); border-radius: 99px; padding: 3px 10px; }
+.blok-teks .sulit + .btn-pautan { margin-top: 6px; }
 .rekod-kaki {
   display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--kelabu-100);
   background: #fcfdfe; align-items: center;

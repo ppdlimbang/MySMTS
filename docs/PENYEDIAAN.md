@@ -26,7 +26,7 @@ Nilai contoh yang digunakan dalam panduan ini:
 
 Di papan pemuka Supabase, buka **SQL Editor**. Tampal dan jalankan setiap fail berikut **mengikut urutan**, satu fail setiap kali:
 
-Jalankan semua fail dalam `supabase/migrations/` mengikut urutan nama fail. Migrasi tersebut termasuk skema, senarai sekolah, log masuk sekolah, paparan awam, pengesahan PPD dan medan **Tidak Perlu Maklumbalas**. Medan terkini ini menyekat sekolah daripada menghantar maklumbalas atau gambar bagi lawatan yang ditandakan tidak memerlukan tindakan.
+Jalankan semua fail dalam `supabase/migrations/` mengikut urutan nama fail. Migrasi tersebut termasuk skema, senarai sekolah, log masuk sekolah, paparan awam, pengesahan PPD dan medan **Tidak Perlu Maklumbalas**. Medan tersebut menyekat sekolah daripada menghantar maklumbalas atau gambar bagi lawatan yang ditandakan tidak memerlukan tindakan. Migrasi terkini (`20261214000000_kandungan_rekod_sulit.sql`) menjadikan dapatan, maklumbalas dan gambar sulit: hanya pentadbir dan sekolah yang dilawati boleh membacanya, manakala orang awam dan sekolah lain melihat senarai rekod sahaja.
 
 Jika anda menggunakan Supabase CLI, jalankan:
 

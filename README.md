@@ -24,7 +24,7 @@
 
 Pentadbir boleh **Buka Semula** rekod yang telah ditutup (status kembali kepada *Dalam Tindakan*) jika tindakan lanjut diperlukan.
 
-Semua rekod lawatan boleh dilihat oleh orang awam tanpa log masuk (emel sekolah tidak didedahkan). Mengisi atau mengubah rekod memerlukan log masuk. Hanya emel yang didaftarkan oleh pentadbir boleh log masuk. Pendaftaran awam dimatikan. Sistem tidak menghantar emel.
+Senarai rekod lawatan (sekolah, tarikh, pegawai dan status) boleh dilihat oleh orang awam tanpa log masuk (emel sekolah tidak didedahkan). Kandungan rekod (dapatan, maklumbalas dan gambar) adalah sulit: hanya pentadbir PPD dan sekolah yang dilawati boleh membacanya. Mengisi atau mengubah rekod memerlukan log masuk. Hanya emel yang didaftarkan oleh pentadbir boleh log masuk. Pendaftaran awam dimatikan. Sistem tidak menghantar emel.
 
 > Oleh kerana sekolah log masuk dengan emel sahaja, sesiapa yang mengetahui emel rasmi sekolah boleh log masuk sebagai sekolah itu. Setiap log masuk sekolah direkodkan dalam Log Audit (masa, IP, pelayar). Pentadbir didaftarkan melalui papan pemuka Supabase (lihat panduan penyediaan) dan menukar kata laluan sendiri dalam aplikasi.
 

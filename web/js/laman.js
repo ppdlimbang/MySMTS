@@ -20,6 +20,7 @@ const PILIH_REKOD = [
   'id', 'sekolah_id', 'tarikh', 'masa', 'nama_pegawai', 'jawatan', 'dapatan', 'maklumbalas', 'status', 'tindakan_tidak_diperlukan',
   'dicipta_pada', 'maklumbalas_pada', 'ditutup_pada', 'lampiran(id,jenis,laluan,dicipta_pada)',
 ].join(',');
+const PILIH_REKOD_AWAM = PILIH_REKOD.replace(',lampiran(id,jenis,laluan,dicipta_pada)', '');
 const PILIH_REKOD_LOG_MASUK = PILIH_REKOD.replace('lampiran(id,jenis,laluan,dicipta_pada)', 'lampiran(id,jenis,laluan,dimuat_naik_oleh,dicipta_pada)');
 
 const keadaan = {
@@ -147,13 +148,32 @@ function terapPenapis(q, denganStatus) {
   return q;
 }
 
+/**
+ * Senarai rekod untuk semua peranan melalui public.rekod_paparan(): pangkalan data menyembunyikan
+ * kandungan (dapatan, maklumbalas) yang bukan milik pemanggil. Jika fungsi itu belum dipasang
+ * (migrasi 20261214000000 belum dijalankan), guna jadual rekod_lawatan seperti sebelum ini.
+ * @param {string} pilih  lajur untuk rekod_paparan
+ * @param {object} opsyen  { count, head }
+ * @param {(q: any) => any} terap  tambah penapis/susunan/julat
+ * @param {string} [pilihJadual]  lajur untuk jadual lama (lalai: sama dengan pilih)
+ */
+let adaRekodPaparan = true;
+async function tanyaRekod(pilih, opsyen, terap, pilihJadual = pilih) {
+  if (adaRekodPaparan) {
+    const hasil = await terap(sb.rpc('rekod_paparan', {}, opsyen).select(pilih));
+    const tiadaFungsi = hasil.error && (hasil.error.code === 'PGRST202' || /rekod_paparan/.test(hasil.error.message || ''));
+    if (!tiadaFungsi) return hasil;
+    adaRekodPaparan = false;
+  }
+  return terap(sb.from('rekod_lawatan').select(pilihJadual, opsyen));
+}
+
 async function muatStatistik() {
-  const kira = (status, perlu) => {
-    let q = sb.from('rekod_lawatan').select('id', { count: 'exact', head: true });
+  const kira = (status, perlu) => tanyaRekod('id', { count: 'exact', head: true }, (q) => {
     if (status) q = q.eq('status', status);
     if (perlu !== undefined) q = q.eq('tindakan_tidak_diperlukan', perlu);
     return q;
-  };
+  });
   const hasil = await Promise.all([
     kira(null), kira('Menunggu Maklumbalas', false), kira('Selesai', false), kira('Ditutup', false), kira(null, true),
   ]);
@@ -171,15 +191,17 @@ async function muatRekod({ tambah = false } = {}) {
   setSibuk(btnLagi, true);
 
   const dari = tambah ? keadaan.rekod.length : 0;
-  const pilih = keadaan.profil ? PILIH_REKOD_LOG_MASUK : PILIH_REKOD;
-  let pertanyaan = sb.from('rekod_lawatan').select(pilih, { count: 'exact' });
-  if (idRekodPautan()) pertanyaan = pertanyaan.eq('id', idRekodPautan());
-  else pertanyaan = terapPenapis(pertanyaan, true);
-  const { data, error, count } = await pertanyaan
-    .order('tarikh', { ascending: false })
-    .order('masa', { ascending: false, nullsFirst: false })
-    .order('dicipta_pada', { ascending: false })
-    .range(dari, dari + SAIZ_HALAMAN - 1);
+  // Orang awam tidak boleh membaca jadual lampiran: senarai tanpa gambar.
+  const pilih = keadaan.profil ? PILIH_REKOD_LOG_MASUK : PILIH_REKOD_AWAM;
+  const pilihJadual = keadaan.profil ? PILIH_REKOD_LOG_MASUK : PILIH_REKOD;
+  const { data, error, count } = await tanyaRekod(pilih, { count: 'exact' }, (q) => {
+    q = idRekodPautan() ? q.eq('id', idRekodPautan()) : terapPenapis(q, true);
+    return q
+      .order('tarikh', { ascending: false })
+      .order('masa', { ascending: false, nullsFirst: false })
+      .order('dicipta_pada', { ascending: false })
+      .range(dari, dari + SAIZ_HALAMAN - 1);
+  }, pilihJadual);
   if (nombor !== nomborMuat) return;
   setSibuk(btnLagi, false);
   senarai.removeAttribute('aria-busy');
@@ -283,13 +305,31 @@ function htmlGaleri(lampiran, label, namaSek) {
   }).join('')}</div>`;
 }
 
+/**
+ * Kandungan rekod (dapatan, maklumbalas, gambar) hanya dihantar oleh pangkalan data kepada
+ * pentadbir dan sekolah berkenaan (public.rekod_paparan). Dapatan sentiasa diisi, jadi
+ * dapatan kosong bermaksud kandungan disembunyikan.
+ */
+const kandunganSulit = (r) => r.dapatan == null;
+
+/** Kotak kabur sebagai ganti kandungan sulit. Teks di bawah kabur hanyalah hiasan, bukan kandungan sebenar. */
+function htmlSulit() {
+  return `<div class="sulit">
+      <div class="sulit-kabur" aria-hidden="true">Maklumat lawatan ini hanya boleh dibaca oleh pegawai PPD dan pihak sekolah yang berkenaan sahaja.</div>
+      <p class="sulit-nota">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span>Sulit · hanya untuk pegawai PPD dan sekolah berkenaan</span>
+      </p>
+    </div>`;
+}
+
 function htmlIsiSekarang(r) {
   if (r.tindakan_tidak_diperlukan) return '';
   if (!keadaan.profil && idRekodPautan()) {
-    const tindakan = r.maklumbalas ? 'kemaskini maklumbalas' : 'isi maklumbalas';
+    const tindakan = r.maklumbalas || r.maklumbalas_pada ? 'kemaskini maklumbalas' : 'isi maklumbalas';
     return `<button type="button" class="btn-pautan" data-tindakan="log-masuk">Log masuk untuk ${tindakan}</button>`;
   }
-  if (r.maklumbalas) return '';
+  if (r.maklumbalas || r.maklumbalas_pada) return '';
   if (!keadaan.profil) return '<button type="button" class="btn-pautan" data-tindakan="log-masuk">Isi sekarang</button>';
   if (!admin() && bolehUrus(r)) return `<button type="button" class="btn-pautan" data-tindakan="edit" data-id="${esc(r.id)}">Isi sekarang</button>`;
   return '';
@@ -323,6 +363,7 @@ function paparRekod() {
   senarai.innerHTML = keadaan.rekod.map((r) => {
     const namaSek = namaSekolah(r.sekolah_id) || '—';
     const kod = kodSekolah(r.sekolah_id);
+    const sulit = kandunganSulit(r);
     const dapatan = r.lampiran.filter((l) => l.jenis === 'dapatan');
     const bukti = r.lampiran.filter((l) => l.jenis === 'maklumbalas');
     const masa = formatMasa(r.masa);
@@ -359,7 +400,7 @@ function paparRekod() {
           </div>
           <div class="blok-teks">
             <h4>Dapatan &amp; teguran pegawai</h4>
-            <div class="teks">${esc(r.dapatan)}</div>
+            ${sulit ? htmlSulit() : `<div class="teks">${esc(r.dapatan)}</div>`}
             ${htmlGaleri(dapatan, 'Gambar dapatan', namaSek)}
           </div>
           <div class="blok-teks b">
@@ -368,7 +409,9 @@ function paparRekod() {
               ? `<div class="teks">${esc(r.maklumbalas)}</div>`
               : r.tindakan_tidak_diperlukan
                 ? '<div class="teks-kosong teks-tidak-perlu"><span>Maklumbalas dan tindakan sekolah tidak diperlukan.</span></div>'
-                : `<div class="teks-kosong"><span>Belum ada maklumbalas daripada sekolah.</span>${htmlIsiSekarang(r)}</div>`}
+                : sulit && r.maklumbalas_pada
+                  ? `${htmlSulit()}${htmlIsiSekarang(r)}`
+                  : `<div class="teks-kosong"><span>Belum ada maklumbalas daripada sekolah.</span>${htmlIsiSekarang(r)}</div>`}
             ${htmlGaleri(bukti, 'Gambar bukti sekolah', namaSek)}
           </div>
         </div>
@@ -377,7 +420,7 @@ function paparRekod() {
           ${admin() ? `<button type="button" class="btn btn-garis btn-kecil btn-kongsi" data-tindakan="kongsi" data-id="${esc(r.id)}" title="Salin pautan untuk sekolah ini" aria-label="Salin pautan laporan untuk ${esc(namaSek)}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.7 6.8-4.4M8.6 13.3l6.8 4.4"/></svg>
           </button>` : ''}
-          <button type="button" class="btn btn-garis btn-kecil" data-tindakan="cetak" data-id="${esc(r.id)}">Cetak Laporan</button>
+          ${sulit ? '' : `<button type="button" class="btn btn-garis btn-kecil" data-tindakan="cetak" data-id="${esc(r.id)}">Cetak Laporan</button>`}
           <span class="cap-masa kanan">${r.ditutup_pada ? `Disahkan PPD: ${esc(formatCapMasa(r.ditutup_pada))}` : (r.maklumbalas_pada ? `Maklumbalas: ${esc(formatCapMasa(r.maklumbalas_pada))}` : `Direkod: ${esc(formatCapMasa(r.dicipta_pada))}`)}</span>
           ${admin() ? `<button type="button" class="btn btn-bahaya-garis btn-kecil" data-tindakan="padam" data-id="${esc(r.id)}">Padam</button>` : ''}
         </div>
@@ -492,7 +535,7 @@ function paparPanelBorang() {
   $('#btnKunciLogMasuk').hidden = mod !== 'awam';
   if (mod === 'awam') {
     $('#kunciTajuk').textContent = 'Log masuk untuk mengisi borang';
-    $('#kunciTeks').textContent = 'Semua rekod boleh dilihat oleh orang awam. Hanya pegawai PPD (Bahagian A) dan pihak sekolah (Bahagian B) yang log masuk boleh merekod atau mengisi maklumbalas.';
+    $('#kunciTeks').textContent = 'Senarai rekod lawatan boleh dilihat oleh orang awam, tetapi dapatan, gambar dan maklumbalas adalah sulit. Log masuk sebagai pegawai PPD atau sekolah yang dilawati untuk membaca dan mengisi maklumbalas.';
   } else if (mod === 'tunggu') {
     const nama = keadaan.profil.sekolah?.nama || 'sekolah anda';
     const menunggu = keadaan.rekodSaya.filter((r) => !r.maklumbalas).length;
