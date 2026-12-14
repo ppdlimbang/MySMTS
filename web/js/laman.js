@@ -192,6 +192,13 @@ async function muatRekod({ tambah = false } = {}) {
     $('#infoRekod').textContent = '';
     return;
   }
+  // Pautan ke rekod yang tiada lagi (cth. telah dipadam, atau ikon skrin utama yang disimpan semasa membuka
+  // pautan sekolah): jangan biarkan pengguna tersekat; kembali ke senarai penuh.
+  if (idRekodPautan() && !tambah && !(data || []).length) {
+    toast('Rekod dalam pautan ini tidak lagi wujud. Memaparkan semua rekod.', 'amaran', 6000);
+    await lihatSemuaRekod();
+    return;
+  }
   const baru = (data || []).map((r) => ({
     ...r,
     lampiran: [...(r.lampiran || [])].sort((a, b) => String(a.dicipta_pada).localeCompare(String(b.dicipta_pada))),
