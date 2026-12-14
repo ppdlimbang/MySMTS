@@ -39,14 +39,16 @@ function lajurGaleri(n) {
 }
 
 const MM = 96 / 25.4; // piksel bagi 1 mm (CSS)
-const TINGGI_HALAMAN_MM = 295; // A4 = 297 mm; sedikit ruang supaya tiada halaman kedua
-const SKALA_FOTO_MIN = 0.45;
-const SKALA_TEKS_MIN = 0.78;
+const TINGGI_HALAMAN_MM = 265; // sama dengan .cl-halaman (ruang boleh cetak A4 selepas margin, dengan lebihan)
+const SKALA_FOTO_MIN = 0.4;
+const SKALA_FOTO_MAKS = 1.5;
+const SKALA_TEKS_MIN = 0.74;
 
 /**
  * Laporan ialah SATU halaman A4. Ukur ketinggian semula jadi laporan, kemudian:
- *   1. kecilkan gambar (--skala-foto) sehingga muat;
- *   2. jika masih tidak muat (teks sangat panjang), kecilkan teks (--skala-teks).
+ *   1. jika ada ruang kosong, besarkan gambar (--skala-foto > 1) supaya halaman kelihatan penuh;
+ *   2. jika terlebih, kecilkan gambar sehingga muat;
+ *   3. jika masih tidak muat (teks sangat panjang), kecilkan teks (--skala-teks).
  * Halaman cetakan juga dihadkan kepada satu helaian A4 (lihat .cl-halaman dalam app.css).
  */
 function muatkanSatuHalaman(bekas) {
@@ -54,20 +56,34 @@ function muatkanSatuHalaman(bekas) {
   if (!halaman) return;
   bekas.style.removeProperty('--skala-foto');
   bekas.style.removeProperty('--skala-teks');
+  bekas.classList.remove('cl-tanpa-pengesahan', 'cl-padat');
   bekas.classList.add('cl-ukur');
   try {
     const had = TINGGI_HALAMAN_MM * MM;
     const terlebih = () => halaman.getBoundingClientRect().height > had;
     let foto = 1;
+    if (bekas.querySelector('.cl-bingkai') && !terlebih()) {
+      while (foto < SKALA_FOTO_MAKS) {
+        const cuba = Math.min(SKALA_FOTO_MAKS, foto + 0.05);
+        bekas.style.setProperty('--skala-foto', cuba.toFixed(2));
+        if (terlebih()) break;
+        foto = cuba;
+      }
+      bekas.style.setProperty('--skala-foto', foto.toFixed(2));
+    }
     while (terlebih() && foto > SKALA_FOTO_MIN && bekas.querySelector('.cl-bingkai')) {
       foto = Math.max(SKALA_FOTO_MIN, foto - 0.03);
       bekas.style.setProperty('--skala-foto', foto.toFixed(2));
     }
+    // Mod padat: sembunyikan kapsyen gambar dan rapatkan jarak.
+    if (terlebih()) bekas.classList.add('cl-padat');
     let teks = 1;
     while (terlebih() && teks > SKALA_TEKS_MIN) {
       teks = Math.max(SKALA_TEKS_MIN, teks - 0.02);
       bekas.style.setProperty('--skala-teks', teks.toFixed(2));
     }
+    // Pilihan terakhir bagi kandungan yang sangat panjang: gugurkan ruang tandatangan.
+    if (terlebih()) bekas.classList.add('cl-tanpa-pengesahan');
   } finally {
     bekas.classList.remove('cl-ukur');
   }
@@ -108,6 +124,7 @@ export function isiCetakan(bekas, rekod, { namaSekolah, kodSekolah, urlGambar })
   const status = String(rekod.status || '');
   const tidakPerluTindakan = Boolean(rekod.tindakan_tidak_diperlukan);
   const organisasi = KONFIG.namaOrganisasi;
+  bekas.dataset.tajuk = `Laporan Lawatan – ${namaSekolah || 'Sekolah'} – ${formatTarikhNombor(rekod.tarikh).replaceAll('/', '-')}`;
 
   bekas.innerHTML = `
     <div class="cl-halaman">
@@ -161,6 +178,21 @@ export function isiCetakan(bekas, rekod, { namaSekolah, kodSekolah, urlGambar })
         </div>
       </section>
 
+      <div class="cl-pengesahan">
+        <div>
+          <span>Disediakan oleh (Pegawai PPD):</span>
+          <span class="cl-tandatangan"></span>
+          <strong>${esc(rekod.nama_pegawai || '')}</strong>
+          <span>${esc(rekod.jawatan || '')}</span>
+        </div>
+        <div>
+          <span>Pengesahan Pihak Sekolah:</span>
+          <span class="cl-tandatangan"></span>
+          <strong>Guru Besar / Pengetua</strong>
+          <span>(Tandatangan &amp; Cop Rasmi)</span>
+        </div>
+      </div>
+
       <footer class="cl-kaki">
         <span class="cl-kaki-jenama">MySMTS · ${esc(organisasi)}, Sarawak</span>
         <span class="cl-kaki-cetak">Dicetak ${esc(formatCapMasaNombor(new Date().toISOString()))}</span>
@@ -176,5 +208,12 @@ export async function cetakBekas(bekas) {
     new Promise((r) => setTimeout(r, 10000)),
   ]);
   muatkanSatuHalaman(bekas);
-  window.print();
+  // Tajuk dokumen menjadi nama fail PDF dan kepala cetakan pelayar.
+  const tajukAsal = document.title;
+  if (bekas.dataset.tajuk) document.title = bekas.dataset.tajuk;
+  try {
+    window.print();
+  } finally {
+    setTimeout(() => { document.title = tajukAsal; }, 1000);
+  }
 }

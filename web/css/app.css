@@ -481,25 +481,27 @@ dialog.lightbox::backdrop { background: rgb(15 23 42 / 85%); }
 
 /* Mod ukur: dipapar di luar skrin pada lebar A4 supaya cetakan.js boleh mengukur ketinggian semula jadi. */
 #cetakan.cl-ukur {
-  display: block; position: fixed; left: -10000px; top: 0; width: 210mm; visibility: hidden;
+  display: block; position: fixed; left: -10000px; top: 0; width: 185mm; visibility: hidden; /* lebar boleh cetak terkecil yang dijangka */
 }
 #cetakan.cl-ukur .cl-halaman { height: auto; overflow: visible; }
 
 @media print {
-  /* Margin 0 = pelayar tidak menambah kepala/kaki sendiri (tarikh, tajuk, URL). Ruang tepi oleh .cl-halaman. */
-  @page { size: A4 portrait; margin: 0; }
-  html, body { background: #fff; display: block; margin: 0; color: var(--kelabu-900); }
+  /* Margin halaman sendiri (bukan 0): Safari iPhone/iPad menambah margin sendiri dan mengabaikan margin 0,
+     jadi kandungan dihadkan kepada 265 mm (kurang daripada ruang boleh cetak A4) supaya tidak melimpah. */
+  @page { size: A4 portrait; margin: 12mm 10mm; }
+  html, body { background: #fff !important; display: block; margin: 0; padding: 0; color: var(--kelabu-900); }
+  body::before, body::after { display: none !important; }
   body > *:not(#cetakan) { display: none !important; }
   #cetakan { display: block !important; }
 }
 
 #cetakan, #cetakan * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
-/* Satu helaian A4 sahaja: ketinggian tetap, kandungan berlebihan dipotong (cetakan.js mengecilkan
+/* Satu helaian A4 sahaja: ketinggian tetap, kandungan berlebihan dipotong (cetakan.js menyesuaikan saiz
    gambar dan teks terlebih dahulu supaya semuanya muat). Kaki sentiasa di bawah halaman. */
 .cl-halaman {
-  position: relative; height: 296mm; overflow: hidden;
-  padding: 9mm 11mm 13mm;
+  position: relative; height: 265mm; overflow: hidden; break-inside: avoid; page-break-inside: avoid;
+  padding: 0 0 8mm; background: #fff;
   display: flex; flex-direction: column; gap: 3.2mm;
   font-family: var(--fon); color: var(--kelabu-900); font-size: calc(9.5pt * var(--skala-teks, 1)); line-height: 1.4;
 }
@@ -569,8 +571,7 @@ dialog.lightbox::backdrop { background: rgb(15 23 42 / 85%); }
 .cl-b .cl-lencana { background: #d97706; }
 .cl-bahagian-kepala h3 { flex: 1; min-width: 0; font-size: 9.5pt; font-weight: 800; color: var(--navy-900); }
 .cl-b .cl-bahagian-kepala h3 { color: var(--emas-800); }
-.cl-nombor { font-size: 12pt; font-weight: 800; color: var(--navy-100); line-height: 1; }
-.cl-b .cl-nombor { color: #fde68a; }
+.cl-nombor { display: none; }
 .cl-status {
   flex: none; font-size: 6.5pt; font-weight: 800; letter-spacing: .03em;
   border: 0.3mm solid; border-radius: 99px; padding: 0.4mm 2.2mm;
@@ -645,8 +646,27 @@ dialog.lightbox::backdrop { background: rgb(15 23 42 / 85%); }
 .cl-tiada-gambar svg { width: 4mm; height: 4mm; flex: none; }
 
 /* Kaki: satu baris di bawah halaman */
+.cl-halaman > * { flex-shrink: 0; }
+#cetakan.cl-tanpa-pengesahan .cl-pengesahan { display: none; }
+
+/* Ruang pengesahan: tandatangan pegawai PPD dan pihak sekolah. */
+.cl-pengesahan {
+  margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; padding: 0 2mm;
+  font-size: 7.5pt; color: var(--kelabu-600);
+}
+.cl-pengesahan > div { display: flex; flex-direction: column; gap: 0.6mm; }
+/* Mod padat (kandungan sangat panjang): tanpa kapsyen gambar, jarak lebih rapat. */
+#cetakan.cl-padat .cl-halaman { gap: 2mm; }
+#cetakan.cl-padat .cl-foto { padding-bottom: 1.2mm; }
+#cetakan.cl-padat .cl-foto figcaption { display: none; }
+#cetakan.cl-padat .cl-galeri { gap: 1.5mm; }
+#cetakan.cl-padat .cl-subtajuk { margin: 1.6mm 0 1mm; }
+#cetakan.cl-padat .cl-bahagian-isi { padding: 1.6mm 3mm 2mm; }
+.cl-tandatangan { height: 11mm; border-bottom: 0.3mm solid var(--kelabu-400); margin-bottom: 1mm; }
+.cl-pengesahan strong { color: var(--kelabu-900); font-size: 8pt; }
+
 .cl-kaki {
-  position: absolute; left: 11mm; right: 11mm; bottom: 6mm;
+  position: absolute; left: 0; right: 0; bottom: 0;
   display: flex; justify-content: center; align-items: center; gap: 3mm;
   font-size: 7pt; color: var(--kelabu-500);
 }
