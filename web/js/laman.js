@@ -302,9 +302,9 @@ function paparRekod() {
       : (idRekodPautan() ? 'Laporan ini tidak dijumpai atau pautan tidak lagi sah.' : (admin() ? 'Belum ada rekod lawatan. Isi borang di sebelah kiri untuk merekod lawatan pertama.' : 'Belum ada rekod lawatan.'));
   }
 
-  const pautanInfo = $('#maklumatPautanSekolah');
+  $('#maklumatPautanSekolah').hidden = !idRekodPautan();
+  const pautanInfo = $('#maklumatPautanTeks');
   const rekodPautan = idRekodPautan() ? keadaan.rekod.find((r) => r.id === idRekodPautan()) : null;
-  pautanInfo.hidden = !idRekodPautan();
   if (idRekodPautan()) {
     if (!rekodPautan) pautanInfo.textContent = 'Pautan ini tidak sepadan dengan rekod lawatan yang boleh dipaparkan.';
     else if (rekodPautan.tindakan_tidak_diperlukan) pautanInfo.textContent = `PPD telah menetapkan bahawa sekolah ${namaSekolah(rekodPautan.sekolah_id) || 'ini'} tidak perlu menghantar maklumbalas atau membuat tindakan bagi lawatan ini.`;
@@ -845,6 +845,18 @@ async function simpanRekod(e) {
   } else {
     toast({ sekolah: 'Maklumbalas berjaya dihantar.', 'admin-baru': 'Rekod lawatan baharu berjaya disimpan.' }[mod] || 'Rekod berjaya dikemas kini.', 'berjaya');
   }
+  // Pautan satu rekod hanya memaparkan rekod itu: selepas rekod baharu dicipta, kembali ke senarai penuh supaya ia kelihatan.
+  if (mod === 'admin-baru' && idRekodPautan() && idRekodPautan() !== id) {
+    await lihatSemuaRekod();
+    return;
+  }
+  await muatSemula();
+}
+
+/** Keluar daripada mod pautan satu rekod (?rekod=…) dan paparkan semua rekod. */
+async function lihatSemuaRekod() {
+  history.replaceState(null, '', alamatLaman());
+  keadaan.rekod = [];
   await muatSemula();
 }
 
@@ -1346,6 +1358,7 @@ function pasangPeristiwa() {
 
   // Borang kiri
   sediakanPilihanMasa();
+  $('#btnSemuaRekod').addEventListener('click', lihatSemuaRekod);
   $('#borangRekod').addEventListener('submit', simpanRekod);
   $('#borangRekod').addEventListener('input', () => { if (borang) borang.ubah = true; });
   $('#pilihanMaklumbalas').addEventListener('change', paparBahagianB);

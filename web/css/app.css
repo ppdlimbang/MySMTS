@@ -247,6 +247,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .mesej { border-radius: 8px; padding: 10px 12px; font-size: 14px; border: 1px solid; }
 .mesej-ralat { background: var(--merah-50); border-color: var(--merah-200); color: var(--merah-700); }
 .mesej-info { background: var(--navy-50); border-color: var(--navy-100); color: var(--navy-900); }
+.mesej-pautan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .mesej-berjaya { background: #ecfdf5; border-color: #a7f3d0; color: var(--hijau-800); }
 .mesej-amaran { background: var(--emas-50); border-color: #fde68a; color: var(--emas-800); }
 
