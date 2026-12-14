@@ -212,6 +212,14 @@ textarea.input { resize: vertical; min-height: 100px; line-height: 1.5; }
 .input-kod { font-size: 22px; letter-spacing: .35em; text-align: center; font-variant-numeric: tabular-nums; }
 .nota { font-size: 12px; color: var(--kelabu-500); }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+/* Kotak tarikh asli iOS mempunyai lebar minimum sendiri dan terkeluar dari bekas: paksa ikut lebar medan. */
+input.input[type="date"] {
+  -webkit-appearance: none; appearance: none; display: block;
+  min-width: 0; max-width: 100%; text-align: left; line-height: 1.4;
+}
+input.input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.pilih-masa { display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.pilih-masa-titik { font-weight: 700; color: var(--kelabu-500); }
 .tindanan { display: flex; flex-direction: column; gap: 14px; }
 .kotak-semak { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
 .kotak-semak input { width: 18px; height: 18px; }

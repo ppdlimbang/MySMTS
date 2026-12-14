@@ -88,9 +88,11 @@ export function tarikhHariIni() {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
-export function masaSekarang() {
+export function masaSekarang(gandaan = 1) {
   const d = new Date();
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  // Bundarkan ke bawah kepada gandaan minit (cth. 5) supaya sepadan dengan pilihan minit borang.
+  const minit = d.getMinutes() - (d.getMinutes() % gandaan);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(minit).padStart(2, '0')}`;
 }
 
 // Aliran status: PPD merekod -> sekolah bertindak (Dalam Tindakan / Selesai) -> PPD mengesahkan (Ditutup).

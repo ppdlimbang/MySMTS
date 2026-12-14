@@ -144,10 +144,14 @@
                       <span>Tarikh Lawatan <span class="wajib">*</span></span>
                       <input class="input" type="date" id="fTarikh" required min="2000-01-01" max="2100-12-31">
                     </label>
-                    <label class="medan">
-                      <span>Masa Lawatan</span>
-                      <input class="input" type="time" id="fMasa">
-                    </label>
+                    <div class="medan">
+                      <span id="lblMasa">Masa Lawatan</span>
+                      <div class="pilih-masa" role="group" aria-labelledby="lblMasa">
+                        <select class="input" id="fMasaJam" aria-label="Jam"></select>
+                        <span class="pilih-masa-titik" aria-hidden="true">:</span>
+                        <select class="input" id="fMasaMinit" aria-label="Minit"></select>
+                      </div>
+                    </div>
                   </div>
                   <label class="medan">
                     <span>Nama Pegawai Lawatan <span class="wajib">*</span></span>

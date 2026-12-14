@@ -568,7 +568,7 @@ function tetapBorang(rekod) {
   paparMesej($('#mesejRekod'), '');
   isiPilihanSekolah(rekod?.sekolah_id || '', mod || (keadaan.profil ? 'tunggu' : 'awam'));
   $('#fTarikh').value = rekod?.tarikh || tarikhHariIni();
-  $('#fMasa').value = rekod ? formatMasa(rekod.masa) : masaSekarang();
+  tetapMasaBorang(rekod ? formatMasa(rekod.masa) : masaSekarang(5));
   $('#fPegawai').value = rekod?.nama_pegawai || '';
   $('#fJawatan').value = rekod?.jawatan || '';
   $('#fDapatan').value = rekod?.dapatan || '';
@@ -711,12 +711,52 @@ async function tambahGambar(input, jenis) {
   if (ditolak) toast(`${ditolak} fail tidak dapat diproses (bukan gambar atau format tidak disokong).`, 'amaran');
 }
 
+/** Label jam gaya tempatan: 0 -> '12 tengah malam', 8 -> '8 pagi', 14 -> '2 petang'. */
+function labelJam(j) {
+  const h = j % 12 || 12;
+  const waktu = j < 1 ? 'tengah malam' : j < 12 ? 'pagi' : j < 13 ? 'tengah hari' : j < 19 ? 'petang' : 'malam';
+  return `${h} ${waktu}`;
+}
+
+function sediakanPilihanMasa() {
+  const jam = $('#fMasaJam');
+  jam.innerHTML = '<option value="">— Jam —</option>'
+    + Array.from({ length: 24 }, (_, j) => `<option value="${String(j).padStart(2, '0')}">${labelJam(j)}</option>`).join('');
+  const minit = $('#fMasaMinit');
+  minit.innerHTML = Array.from({ length: 12 }, (_, i) => {
+    const m = String(i * 5).padStart(2, '0');
+    return `<option value="${m}">${m} minit</option>`;
+  }).join('');
+  jam.addEventListener('change', () => { minit.disabled = !jam.value; });
+}
+
+/** Tetapkan pilihan masa daripada 'HH:MM' (kosong = tiada masa). */
+function tetapMasaBorang(hhmm) {
+  const [j, m] = /^\d{2}:\d{2}$/.test(hhmm || '') ? hhmm.split(':') : ['', '00'];
+  const minit = $('#fMasaMinit');
+  // Rekod lama mungkin menyimpan minit bukan gandaan 5: tambah pilihan itu supaya nilai asal kekal.
+  if (!minit.querySelector(`option[value="${m}"]`)) {
+    const o = document.createElement('option');
+    o.value = m;
+    o.textContent = `${m} minit`;
+    minit.insertBefore(o, [...minit.options].find((x) => x.value > m) || null);
+  }
+  $('#fMasaJam').value = j;
+  minit.value = m;
+  minit.disabled = !j;
+}
+
+function nilaiMasaBorang() {
+  const j = $('#fMasaJam').value;
+  return j ? `${j}:${$('#fMasaMinit').value || '00'}` : null;
+}
+
 function nilaiBorangRekod() {
   const tidakPerlu = tidakPerluDipilih();
   return {
     sekolah_id: $('#fSekolah').value,
     tarikh: $('#fTarikh').value,
-    masa: $('#fMasa').value || null,
+    masa: nilaiMasaBorang(),
     nama_pegawai: $('#fPegawai').value.trim(),
     jawatan: $('#fJawatan').value.trim(),
     dapatan: $('#fDapatan').value.trim(),
@@ -1305,6 +1345,7 @@ function pasangPeristiwa() {
   $('#senaraiRekod').addEventListener('click', klikSenaraiRekod);
 
   // Borang kiri
+  sediakanPilihanMasa();
   $('#borangRekod').addEventListener('submit', simpanRekod);
   $('#borangRekod').addEventListener('input', () => { if (borang) borang.ubah = true; });
   $('#pilihanMaklumbalas').addEventListener('change', paparBahagianB);
