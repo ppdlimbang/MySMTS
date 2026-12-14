@@ -103,26 +103,13 @@
 
         <div class="laman-susun">
 
-          <!-- ---------- KOLUM KIRI: BORANG ---------- -->
-          <section class="kad panel-borang" id="panelBorang" aria-labelledby="tajukBorang">
+          <!-- ---------- BORANG (pop-up): dibuka melalui "+ Rekod Lawatan Baru" atau butang edit/isi pada rekod ---------- -->
+          <dialog id="dialogBorang" class="dialog-borang" aria-labelledby="tajukBorang">
+          <section class="panel-borang" id="panelBorang">
             <div class="panel-borang-kepala" id="kepalaBorang">
               <h2 id="tajukBorang">Borang Rekod Lawatan Baru</h2>
               <button type="button" class="btn btn-telus btn-kecil" id="btnBatalEdit" hidden>Batal edit</button>
-            </div>
-
-            <div class="kunci" id="kunciBorang">
-              <div class="kunci-ikon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-              </div>
-              <div>
-                <h3 id="kunciTajuk">Log masuk untuk mengisi borang</h3>
-                <p id="kunciTeks">Semua rekod boleh dilihat oleh orang awam. Hanya pegawai PPD (Bahagian A) dan pihak sekolah (Bahagian B) yang log masuk boleh merekod atau mengisi maklumbalas.</p>
-                <button type="button" class="btn btn-utama btn-kecil" id="btnKunciLogMasuk" data-buka-log-masuk>Log Masuk</button>
-                <label class="medan pilih-rekod" id="pilihRekodBalut" hidden>
-                  <span>Pilih rekod lawatan sekolah anda</span>
-                  <select class="input" id="pilihRekodSekolah"></select>
-                </label>
-              </div>
+              <button type="button" class="dialog-tutup" id="btnTutupBorang" aria-label="Tutup borang">×</button>
             </div>
 
             <form id="borangRekod" class="borang-panel" novalidate>
@@ -239,10 +226,27 @@
               </fieldset>
             </form>
           </section>
+          </dialog>
 
-          <!-- ---------- KOLUM KANAN: SENARAI REKOD ---------- -->
+          <!-- ---------- SENARAI REKOD ---------- -->
           <section class="senarai-laman" aria-labelledby="tajukSenarai">
             <h2 id="tajukSenarai" class="sr-only">Senarai rekod lawatan</h2>
+
+            <!-- Maklumat untuk orang awam (log masuk) dan sekolah (pilih rekod untuk diisi). -->
+            <div class="kunci" id="kunciBorang">
+              <div class="kunci-ikon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              </div>
+              <div>
+                <h3 id="kunciTajuk">Log masuk untuk mengisi borang</h3>
+                <p id="kunciTeks">Semua rekod boleh dilihat oleh orang awam. Hanya pegawai PPD (Bahagian A) dan pihak sekolah (Bahagian B) yang log masuk boleh merekod atau mengisi maklumbalas.</p>
+                <button type="button" class="btn btn-utama btn-kecil" id="btnKunciLogMasuk" data-buka-log-masuk>Log Masuk</button>
+                <label class="medan pilih-rekod" id="pilihRekodBalut" hidden>
+                  <span>Pilih rekod lawatan sekolah anda</span>
+                  <select class="input" id="pilihRekodSekolah"></select>
+                </label>
+              </div>
+            </div>
             <div id="barAlatRekod" class="kad bar-alat">
               <label class="medan medan-carian">
                 <span class="sr-only">Carian</span>

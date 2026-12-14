@@ -124,8 +124,10 @@ export function toast(mesej, jenis = 'info', tempoh = 4500) {
     bekas.className = 'toast-bekas';
     bekas.setAttribute('role', 'status');
     bekas.setAttribute('aria-live', 'polite');
-    document.body.append(bekas);
   }
+  // Pop-up (dialog modal) berada di lapisan atas: letak toast di dalam pop-up teratas supaya kelihatan.
+  const atas = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal')).pop() || document.body;
+  if (bekas.parentElement !== atas) atas.append(bekas);
   const el = document.createElement('div');
   el.className = `toast toast-${jenis}`;
   el.textContent = mesej;

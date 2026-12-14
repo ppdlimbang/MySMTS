@@ -548,8 +548,11 @@ function isiPilihanSekolah(dipilih, mod) {
   $('#fSekolah').value = dipilih || '';
 }
 
-/** Tetapkan borang kepada rekod (atau kosong). Tiada semakan perubahan. */
-function tetapBorang(rekod) {
+/**
+ * Tetapkan borang kepada rekod (atau kosong). Tiada semakan perubahan.
+ * Borang kosong menutup pop-up borang melainkan `kekal` (cth. butang "Kosongkan" oleh admin).
+ */
+function tetapBorang(rekod, { kekal = false } = {}) {
   if (borang) for (const j of ['dapatan', 'maklumbalas']) borang.baru[j].forEach((g) => URL.revokeObjectURL(g.url));
 
   let mod;
@@ -592,6 +595,7 @@ function tetapBorang(rekod) {
   paparPanelBorang();
   paparGaleriBorang('dapatan');
   paparGaleriBorang('maklumbalas');
+  if (!rekod && !kekal) tutupDialogBorang();
 }
 
 async function bolehTinggalkanBorang() {
@@ -607,22 +611,36 @@ async function bolehTinggalkanBorang() {
 async function editRekod(rekod) {
   if (!bolehUrus(rekod)) return;
   if (borang?.rekod?.id === rekod.id) {
-    tatalKeBorang();
+    bukaDialogBorang();
     return;
   }
   if (!(await bolehTinggalkanBorang())) return;
   tetapBorang(rekod);
-  tatalKeBorang();
+  bukaDialogBorang();
   (borang?.mod === 'sekolah' ? $('#fMaklumbalas') : $('#fDapatan')).focus({ preventScroll: true });
 }
 
+/** Butang "Kosongkan": admin kekal dalam pop-up dengan borang baharu; sekolah menutup borang. */
 async function kosongkanBorang() {
+  if (!(await bolehTinggalkanBorang())) return;
+  tetapBorang(null, { kekal: admin() });
+}
+
+/** Batal / tutup pop-up borang (dengan pengesahan jika ada perubahan belum disimpan). */
+async function batalBorang() {
   if (!(await bolehTinggalkanBorang())) return;
   tetapBorang(null);
 }
 
-function tatalKeBorang() {
-  $('#panelBorang').scrollIntoView({ behavior: 'smooth', block: 'start' });
+function bukaDialogBorang() {
+  const d = $('#dialogBorang');
+  if (!d.open) d.showModal();
+  d.scrollTop = 0;
+}
+
+function tutupDialogBorang() {
+  const d = $('#dialogBorang');
+  if (d.open) d.close();
 }
 
 function bolehBuangSedia(l) {
@@ -1374,7 +1392,13 @@ function pasangPeristiwa() {
   $('#galeriDapatan').addEventListener('click', klikGaleriBorang);
   $('#galeriMaklumbalas').addEventListener('click', klikGaleriBorang);
   $('#btnKosongkan').addEventListener('click', kosongkanBorang);
-  $('#btnBatalEdit').addEventListener('click', kosongkanBorang);
+  $('#btnBatalEdit').addEventListener('click', batalBorang);
+  $('#btnTutupBorang').addEventListener('click', batalBorang);
+  // Esc: semak perubahan dahulu, jangan tutup terus.
+  $('#dialogBorang').addEventListener('cancel', (e) => {
+    e.preventDefault();
+    batalBorang();
+  });
   $('#pilihRekodSekolah').addEventListener('change', async () => {
     const rekod = keadaan.rekodSaya.find((r) => r.id === $('#pilihRekodSekolah').value);
     $('#pilihRekodSekolah').value = '';
@@ -1394,7 +1418,7 @@ function pasangPeristiwa() {
       if (!(await bolehTinggalkanBorang())) return;
       tetapBorang(null);
     }
-    tatalKeBorang();
+    bukaDialogBorang();
     $('#fSekolah').focus({ preventScroll: true });
   });
   $('#btnLogKeluar').addEventListener('click', async () => {

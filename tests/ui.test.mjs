@@ -116,11 +116,14 @@ test('sekolah: log masuk dengan emel sahaja, kekal di laman utama dan isi maklum
   assert.equal(await page.isVisible('#pilihRekodSekolah'), true);
   const opsyen = await page.$$eval('#pilihRekodSekolah option', (o) => o.map((x) => x.value));
   assert.deepEqual(opsyen, ['', 'r1'], 'hanya rekod sekolah sendiri');
+  assert.equal(await page.isVisible('#dialogBorang'), false, 'borang pop-up tertutup sehingga rekod dipilih');
   await page.selectOption('#pilihRekodSekolah', 'r1');
+  await page.waitForSelector('#dialogBorang[open]');
   await page.waitForFunction(() => !document.querySelector('#fMaklumbalas').matches(':disabled'));
   assert.equal(await page.isVisible('#pilihRekodSekolah'), false);
   await page.click('#btnBatalEdit');
   await page.waitForFunction(() => document.querySelector('#fMaklumbalas').matches(':disabled'));
+  await page.waitForSelector('#dialogBorang:not([open])', { state: 'attached' });
 
   // Isi maklumbalas rekod sendiri (melalui butang pada kad)
   await page.click(`${kad('SK Limbang')} .rekod-kaki [data-tindakan="edit"]`);
@@ -191,6 +194,9 @@ test('admin: log masuk kekal di laman utama; cipta, kemaskini, padam, cetak lapo
   assert.equal(page.url(), `${ASAL}/`, 'alamat bersih tanpa index.html');
   assert.equal(await page.textContent('#penggunaPeranan'), 'Admin PPD');
   assert.equal(await page.isVisible('#navTab'), true);
+  assert.equal(await page.isVisible('#dialogBorang'), false, 'borang tidak mengganggu senarai rekod');
+  await page.click('#btnRekodBaru');
+  await page.waitForSelector('#dialogBorang[open]');
   assert.equal(await page.isVisible('#bahagianA'), true, 'Bahagian A untuk admin');
   assert.equal(await page.isDisabled('#fDapatan'), false, 'borang terbuka untuk admin');
   assert.equal(await page.isVisible('#rujukanRekod'), false);
@@ -218,6 +224,7 @@ test('admin: log masuk kekal di laman utama; cipta, kemaskini, padam, cetak lapo
   assert.equal(p.filter((x) => x.op === 'upload').length, 1);
   await page.waitForFunction(() => document.querySelector('#statJumlah').textContent === '3');
   assert.equal(await page.inputValue('#fDapatan'), '', 'borang dikosongkan selepas simpan');
+  await page.waitForSelector('#dialogBorang:not([open])', { state: 'attached' });
 
   // Kemaskini rekod sedia ada (dimuatkan ke borang kiri) & buang gambar
   await page.click(`${kad('SK Limbang')} .rekod-kaki [data-tindakan="edit"]`);
@@ -324,6 +331,7 @@ test('admin: log masuk kekal di laman utama; cipta, kemaskini, padam, cetak lapo
   await page.waitForFunction(() => /status: Menunggu Maklumbalas → Selesai/.test(document.querySelector('#jadualAudit').textContent));
   await page.click('#btnRekodBaru');
   await page.waitForSelector('#paparan-rekod:not([hidden])');
+  await page.waitForSelector('#dialogBorang[open]');
   assert.match(await page.textContent('#tajukBorang'), /Borang Rekod Lawatan Baru/);
   assert.ok(await page.$eval('#fSekolah', (s) => [...s.options].some((o) => o.textContent === 'SK Baharu')), 'sekolah baharu dalam pilihan');
   assert.deepEqual(page.ralat, []);
@@ -333,6 +341,8 @@ test('pegawai memilih Perlu / Tidak Perlu Maklumbalas; Bahagian B mengikut pilih
   const page = await halamanBaru(t);
   if (!page) return;
   await masukAdmin(page);
+  await page.click('#btnRekodBaru');
+  await page.waitForSelector('#dialogBorang[open]');
   assert.equal(await page.isChecked('#maklumbalasPerlu'), true, 'lalai: perlu maklumbalas');
   assert.equal(await page.isVisible('#bahagianB'), true);
 
@@ -351,7 +361,7 @@ test('pegawai memilih Perlu / Tidak Perlu Maklumbalas; Bahagian B mengikut pilih
   assert.equal(cipta.tindakan_tidak_diperlukan, true);
   assert.equal(cipta.maklumbalas, null);
   assert.equal(cipta.status, 'Menunggu Maklumbalas');
-  assert.equal(await page.isVisible('#bahagianB'), true, 'borang kembali kepada pilihan lalai');
+  assert.equal(await page.$eval('#bahagianB', (el) => el.hidden), false, 'borang kembali kepada pilihan lalai');
   assert.match(await page.textContent(`${kad('Pn. Rohana')} .lencana`), /Tidak Perlu Maklumbalas/);
 
   // Maklumbalas sedia ada dikekalkan, dan pilihan boleh ditukar semula.
